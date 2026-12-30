@@ -42,7 +42,7 @@ if __name__ == '__main__':
         (W.ROOT / 'winner_weights.json').write_text(json.dumps({'w': {n: round(x / t, 4) for n, x in zip(N, w) if x / t > .0005},
             'months': len(sets), 'n': len(r), 'top5': sum(x <= 5 for x in r), 'top20': sum(x <= 20 for x in r), 'until': sets[-1][2]}, ensure_ascii=False, indent=1), encoding='utf-8')
     if '--scores' in sys.argv:
-        for d, S in json.loads((W.ROOT / 'official_scores.json').read_text()).items():
+        for d, S in json.loads((W.ROOT / 'private' / 'official_scores.json').read_text()).items():
             k = d[:10].replace('-', '').replace('1216', '1215'); T = table(D, k)
             for c, s in S.items():
                 if c in T: print(k, s, D.name[c], ' '.join(f'{n}{T[c][j]*100:.0f}' for j, n in enumerate(N)))
