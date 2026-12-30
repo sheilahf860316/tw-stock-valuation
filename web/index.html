@@ -103,8 +103,7 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
   </div>
   <div class="tabs" id="tabs">
     <button class="tab on" data-t="pe">本益比位階</button>
-    <button class="tab" data-t="k">K線</button>
-    <button class="tab" data-t="inst">法人</button>
+    <button class="tab" data-t="k">K線・法人</button>
     <button class="tab" data-t="win">贏勢股</button>
     <button class="tab" data-t="all">全市場</button>
   </div>
@@ -119,14 +118,15 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
       <div class="lvl">
         <div><div class="lab">本益比位階</div><div class="big" id="z"></div></div>
         <div class="zone" id="zone"></div>
-        <div style="margin-left:auto;text-align:right"><div class="lab" id="pe-l">預估本益比</div><div class="big" id="pe"></div></div>
+        <div style="margin-left:auto;text-align:right"><div class="lab" id="pe-l"></div><div class="big" id="pe"></div></div>
       </div>
       <div class="warn hide" id="pe-w"></div>
       <div class="kv">
         <div><span class="lab" id="eps-l"></span><b id="eps"></b></div>
-        <div><span class="lab">平均本益比</span><b id="mu"></b></div>
+        <div><span class="lab" id="mu-l">平均本益比</span><b id="mu"></b></div>
         <div><span class="lab">標準差</span><b id="sd"></b></div>
       </div>
+      <p class="note">5年／3年只改變「跟多長的歷史比」，所以平均、標準差和位階會變；目前本益比只看今天的股價和 EPS，不會變。</p>
     </div>
     <div class="card">
       <h2>本益比位階走勢圖<small id="river-sub"></small></h2>
@@ -171,27 +171,17 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
       <h2 style="margin-top:10px">隨機指標 KD<small>(9,3,3)</small></h2>
       <div class="legend"><span><i style="background:var(--k)"></i>K</span><span><i style="background:var(--d)"></i>D</span></div>
       <div class="chart" id="c-kd"></div>
-    </div>
-  </section>
-
-  <!-- INST -->
-  <section id="v-inst" class="hide">
-    <div class="card">
-      <div class="scroll"><table class="tbl" id="inst-sum"></table></div>
-    </div>
-    <div class="card">
-      <h2>外資買賣超<small>張，含外資自營商</small></h2>
+      <h2 style="margin-top:14px">外資買賣超<small>張，含外資自營商</small></h2>
       <div class="chart" id="c-f"></div>
-      <h2 style="margin-top:14px">投信買賣超<small>張</small></h2>
+      <h2 style="margin-top:10px">投信買賣超<small>張</small></h2>
       <div class="chart" id="c-t"></div>
-      <h2 style="margin-top:14px">自營商買賣超<small>張，自行買賣＋避險</small></h2>
+      <h2 style="margin-top:10px">自營商買賣超<small>張，自行買賣＋避險</small></h2>
       <div class="chart" id="c-dl"></div>
+      <p class="note" id="inst-n"></p>
     </div>
     <div class="card">
-      <details>
-        <summary>逐日明細</summary>
-        <div class="scroll"><table class="tbl" id="inst-tbl"></table></div>
-      </details>
+      <h2>每日明細<small>買賣超單位：張</small></h2>
+      <div class="scroll" style="max-height:520px;overflow:auto"><table class="tbl" id="inst-tbl"></table></div>
     </div>
   </section>
 
@@ -251,7 +241,7 @@ const D={asof:META.asof,names:Object.fromEntries(ALL.map(r=>[r[0],esc(r[1])])),m
 const PI={this:6,next:7,ttm:8},KEY={this:2,next:4,ttm:6},YN={this:'今年',next:'明年',ttm:'近四季'};
 let st={code:'2330',tab:'pe',year:'next',win:60,kr:120,fav:['2330','2454','3661','2383','8046','8299','5388'],mk:'',zone:-1,sort:'z',dir:1};
 try{Object.assign(st,JSON.parse(localStorage.getItem('pe-all')||'{}'));}catch(e){}
-if(!S[st.code])st.code='2330';let shown=100;
+if(!S[st.code])st.code='2330';if(st.tab==='inst')st.tab='k';let shown=100;
 const save=()=>{try{localStorage.setItem('pe-all',JSON.stringify(st))}catch(e){}};
 async function need(code){
   if(D.monthly[code])return;
@@ -351,7 +341,7 @@ function renderPE(){
   const tt=st.year==='ttm';
   $('#pe-w').classList.toggle('hide',!r.none);
   document.querySelectorAll('#v-pe .card:not(:first-child)').forEach(c=>c.classList.toggle('hide',!!r.none));
-  $('#pe-l').textContent=tt?'近四季本益比':'預估本益比';
+  $('#pe-l').textContent=tt?'目前股價 ÷ 近四季EPS':`目前股價 ÷ ${+D.asof.slice(0,4)+(st.year==='this'?0:1)} 預估EPS`;
   if(r.none){
     const alt=!tt&&!peCalc(st.code,'ttm',st.win).none;
     $('#pe-w').innerHTML=(r.cur.e==null?(tt?'近四季虧損或官方沒有公布本益比，無法計算位階。':'目前找不到這檔股票的 FactSet 預估 EPS。'):r.cur.pe>100?'本益比超過 100 倍，不計算位階。':'有效資料只有 '+r.n+' 個月，少於 24 個月，不計算位階。')+(alt?' 可改看「近四季」。':'');
@@ -364,7 +354,7 @@ function renderPE(){
   $('#pe').textContent=r.cur.pe.toFixed(1)+'x';
   const yr=+D.asof.slice(0,4)+(st.year==='this'?0:1);
   $('#eps-l').textContent=tt?'近四季EPS':`${yr}E 預估EPS`;$('#eps').textContent=fmt(r.cur.e);
-  $('#mu').textContent=r.mu.toFixed(1)+'x';$('#sd').textContent=r.sd.toFixed(1)+'x';
+  $('#mu-l').textContent=`近${st.win/12}年平均本益比`;$('#mu').textContent=r.mu.toFixed(1)+'x';$('#sd').textContent=r.sd.toFixed(1)+'x';
   $('#river-sub').textContent=`${st.win===60?'近5年':'近3年'}・${YN[st.year]}EPS${tt?'':'・預估更新 '+D.est[st.code]}`;
   $('#zlegend').innerHTML=ZN.map((z,i)=>`<span><i class="box" style="background:var(${ZC[i]})"></i>${z}</span>`).join('')+`<span><i style="background:var(--pe)"></i>本益比</span>`;
   // river
@@ -419,7 +409,7 @@ function bbPos(c,up,mid,lo){
   if(c>=lo+(mid-lo)*0.5)return '中軌～下軌之間';if(c>=lo)return '靠近下軌';return '跌破下軌';}
 function renderK(){
   const I=ind(st.code);const n=I.d.length;const L=n-1;
-  if(n<25){$('#ksig').innerHTML='<div>上市或交易天數不足 25 天，無法計算指標。</div>';['#c-k','#c-vol','#c-kd'].forEach(q=>$(q).innerHTML='');return;}
+  if(n<25){$('#ksig').innerHTML='<div>上市或交易天數不足 25 天，無法計算指標。</div>';['#c-k','#c-vol','#c-kd','#c-f','#c-t','#c-dl','#inst-tbl'].forEach(q=>$(q).innerHTML='');return;}
   const c=I.d[L][4];
   const k=I.K[L],dv=I.D[L],kp=I.K[L-1],dp=I.D[L-1];
   let ksig='';if(kp<=dp&&k>dv)ksig='黃金交叉';else if(kp>=dp&&k<dv)ksig='死亡交叉';else ksig=k>dv?'K 在 D 之上':'K 在 D 之下';
@@ -446,7 +436,7 @@ function renderK(){
   path(idx.map((i,j)=>[x(j),y(I.m5[i])]),cssv('--ma5'),1.5,null,f.svg);
   const ev=Math.ceil(m/5);xLabels(f,idx.map(i=>I.d[i][0].slice(5).replace('-','/')),x,ev);
   const tipK=j=>{const i=idx[j];const [dt,o,h,l,cc,v]=I.d[i];const pc=I.d[i-1][4];const ch=cc-pc;
-    return `<b>${dt}</b><br>開 ${fp(o)}　高 ${fp(h)}<br>低 ${fp(l)}　收 <span>${fp(cc)}</span><br>漲跌 ${ch>0?'+':''}${fp(ch)}（${(ch/pc*100).toFixed(2)}%）<br>量 ${fmt(v,0)} 張<br>MA5 ${fp(I.m5[i])}・MA10 ${fp(I.m10[i])}<br>布林 ${fp(I.up[i])} / ${fp(I.m20[i])} / ${fp(I.lo[i])}<br>K ${I.K[i].toFixed(1)}・D ${I.D[i].toFixed(1)}`;};
+    return `<b>${dt}</b><br>開 ${fp(o)}　高 ${fp(h)}<br>低 ${fp(l)}　收 <span>${fp(cc)}</span><br>漲跌 ${ch>0?'+':''}${fp(ch)}（${(ch/pc*100).toFixed(2)}%）<br>量 ${fmt(v,0)} 張<br>MA5 ${fp(I.m5[i])}・MA10 ${fp(I.m10[i])}<br>布林 ${fp(I.up[i])} / ${fp(I.m20[i])} / ${fp(I.lo[i])}<br>K ${I.K[i].toFixed(1)}・D ${I.D[i].toFixed(1)}`+(q=>q?`<br>外資 ${sgn(q[1])}・投信 ${sgn(q[2])}・自營 ${sgn(q[3])}`:'')(D.inst[st.code].find(q=>q[0]===dt));};
   hover(f,m,x,tipK);
   // volume
   const g=frame($('#c-vol'),110);const vmax=Math.max(...idx.map(i=>I.d[i][5]));
@@ -459,25 +449,18 @@ function renderK(){
   [20,80].forEach(t=>el('line',{x1:h2.x0,x2:h2.x1,y1:yk(t),y2:yk(t),stroke:cssv('--ink3'),'stroke-width':1,'stroke-dasharray':'4 4'},h2.svg));
   path(idx.map((i,j)=>[x(j),yk(I.K[i])]),cssv('--k'),2,null,h2.svg);path(idx.map((i,j)=>[x(j),yk(I.D[i])]),cssv('--d'),2,null,h2.svg);
   xLabels(h2,idx.map(i=>I.d[i][0].slice(5).replace('-','/')),x,ev);hover(h2,m,x,tipK);
-}
-
-/* ---------- INST view ---------- */
-function renderInst(){
-  const a=D.inst[st.code];const n=a.length;
-  const sum=(k,dd)=>a.slice(-dd).reduce((s,r)=>s+r[k],0);
+  // 法人：與日K共用同一組日期與橫軸
+  const im=Object.fromEntries(D.inst[st.code].map(q=>[q[0],q])),iv=idx.map(i=>im[I.d[i][0]]||null);
+  const bars=(host,k)=>{const b=frame(host,120);const vs=iv.map(q=>q&&q[k]),mx=Math.max(1,...vs.map(v=>Math.abs(v||0)));
+    const yb=yAxis(b,-mx*1.08,mx*1.08,4,v=>Math.abs(v)>=1000?(v/1000).toFixed(1)+'k':v);
+    el('line',{x1:b.x0,x2:b.x1,y1:yb(0),y2:yb(0),stroke:cssv('--ink3'),'stroke-width':1},b.svg);
+    vs.forEach((v,j)=>{if(!v)return;el('rect',{x:x(j)-bw/2,width:bw,y:Math.min(yb(0),yb(v)),height:Math.max(1,Math.abs(yb(v)-yb(0))),fill:cssv(v>0?'--up':'--down'),rx:1},b.svg);});
+    xLabels(b,idx.map(i=>I.d[i][0].slice(5).replace('-','/')),x,ev);hover(b,m,x,tipK);};
+  bars($('#c-f'),1);bars($('#c-t'),2);bars($('#c-dl'),3);
+  const miss=iv.filter(q=>!q).length;$('#inst-n').textContent=miss?`這段期間有 ${miss} 個交易日還沒有法人資料，圖上留空。`:'';
   const cell=v=>`<td class="${cls(v)}">${sgn(v)}</td>`;
-  $('#inst-sum').innerHTML=`<tr><th>張</th><th>最新 ${a[n-1][0].slice(5).replace('-','/')}</th><th>近5日</th><th>近10日</th><th>近20日</th></tr>`+
-    [['外資',1],['投信',2],['自營商',3],['三大法人',4]].map(([l,k])=>`<tr><td>${l}</td>${cell(a[n-1][k])}${cell(sum(k,5))}${cell(sum(k,10))}${cell(sum(k,20))}</tr>`).join('');
-  const bars=(host,k,name)=>{const f=frame(host,150);const vs=a.map(r=>r[k]);const mx=Math.max(1,...vs.map(Math.abs));
-    const y=yAxis(f,-mx*1.08,mx*1.08,4,v=>Math.abs(v)>=1000?(v/1000).toFixed(1)+'k':v);
-    el('line',{x1:f.x0,x2:f.x1,y1:y(0),y2:y(0),stroke:cssv('--ink3'),'stroke-width':1},f.svg);
-    const bw=Math.max(1,(f.x1-f.x0)/n*0.62);const x=j=>f.x0+(j+0.5)*(f.x1-f.x0)/n;
-    vs.forEach((v,j)=>{const col=v>=0?cssv('--up'):cssv('--down');const y0=y(0),yy=y(v);
-      el('rect',{x:x(j)-bw/2,width:bw,y:Math.min(y0,yy),height:Math.max(1,Math.abs(yy-y0)),fill:col,rx:1.5},f.svg);});
-    xLabels(f,a.map(r=>r[0].slice(5).replace('-','/')),x,Math.ceil(n/5));
-    hover(f,n,x,j=>`<b>${a[j][0]}</b><br>${name} ${sgn(a[j][k])} 張<br>三大法人合計 ${sgn(a[j][4])} 張`);};
-  bars($('#c-f'),1,'外資');bars($('#c-t'),2,'投信');bars($('#c-dl'),3,'自營商');
-  $('#inst-tbl').innerHTML=`<tr><th>日期</th><th>外資</th><th>投信</th><th>自營商</th><th>合計</th></tr>`+a.slice().reverse().map(r=>`<tr><td>${r[0]}</td>${cell(r[1])}${cell(r[2])}${cell(r[3])}${cell(r[4])}</tr>`).join('');
+  $('#inst-tbl').innerHTML='<tr><th>日期</th><th>收盤</th><th>漲跌%</th><th>外資</th><th>投信</th><th>自營商</th><th>三大法人</th><th>成交量</th></tr>'+idx.map((i,j)=>{const q=iv[j],pc=I.d[i-1][4],g=(I.d[i][4]/pc-1)*100;
+    return `<tr><td>${I.d[i][0]}</td><td>${fp(I.d[i][4])}</td><td class="${cls(g)}">${g.toFixed(2)}</td>${q?cell(q[1])+cell(q[2])+cell(q[3])+cell(q[4]):'<td>—</td>'.repeat(4)}<td>${fmt(I.d[i][5],0)}</td></tr>`;}).reverse().join('');
 }
 
 /* ---------- WIN view ---------- */
@@ -524,11 +507,11 @@ async function render(){
   if(code!==st.code)return;
   renderHead();$('#asof').textContent=`資料日期 ${D.asof}`;
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===st.tab));
-  ['pe','k','inst','win','all'].forEach(t=>$('#v-'+t).classList.toggle('hide',t!==st.tab));
+  ['pe','k','win','all'].forEach(t=>$('#v-'+t).classList.toggle('hide',t!==st.tab));
   document.querySelectorAll('#s-year button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.year));
   document.querySelectorAll('#s-win button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.win));
   document.querySelectorAll('#s-krange button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.kr));
-  if(st.tab==='pe')renderPE();else if(st.tab==='k')renderK();else if(st.tab==='inst')renderInst();else if(st.tab==='win')await renderWin();else renderAll();
+  if(st.tab==='pe')renderPE();else if(st.tab==='k')renderK();else if(st.tab==='win')await renderWin();else renderAll();
 }
 $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.code=b.dataset.c;save();render();};
 $('#tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;st.tab=b.dataset.t;save();render();};
