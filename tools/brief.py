@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""個股總結 → web/brief.json。只讀 build.py 產生的 web/ 資料與 factset_target.csv，不影響其他頁面。
+"""個股總結 → web/b/（依代號末兩碼）。只讀 build.py 產生的 web/ 資料與 factset_target.csv，不影響其他頁面。
 每檔：{t:結論, v:等級0–2, tags:[型態], s:[[標題,內容]], n:還沒買, h:已經持有}
-全部是固定規則整理現況，不是漲跌預測。
+g:行動計畫（上下價位、機率、進出場），規則與檢驗見 outlook.py、tools/calib.py。
+機率是歷史上類似位置的比例，不是保證。
 """
 import csv, json, statistics as st
 from datetime import date
 from pathlib import Path
 from rebuild_monthly import load_reports
+import outlook as OL
 WEB = Path(__file__).resolve().parent.parent / 'web'; ROOT = WEB.parent
 
 def fp(x): return f'{x:,.0f}' if x >= 1000 else f'{x:.1f}' if x >= 100 else f'{x:.2f}'
@@ -34,6 +36,35 @@ def flow(name, x):
     w = lambda v: f"{'買超' if v > 0 else '賣超'} {abs(v):,.0f} 張" if v else '買賣相抵'
     t = f'{name}近5日{w(a5)}' + (f'、近20日{w(a20)}' if len(x) >= 20 else '')
     return t + (f"，已連{abs(n)}日{'買' if n > 0 else '賣'}超" if abs(n) >= 3 else '')
+
+def plan(k, v, spring):
+    """上下價位＋歷史機率 → 可執行的進出場。v：0 偏弱 1 觀望 2 偏強"""
+    x = OL.levels(k); p, T, S = x['p'], x['T'], x['S']; up, dn, no, cnt = OL.odds(x); lo, _, hi = OL.band(x)
+    t1, t2, s1, s2 = T[0][0], T[1][0], S[0][0], S[1][0]; C = [r[3] for r in k]
+    lean = '偏向先往上' if up-dn >= 8 else '偏向先往下' if dn-up >= 8 else '上下機會差不多'
+    ex = [f'未來約 10 個交易日，股價大多落在 {fp(lo)}～{fp(hi)}（歷史上約三分之二的情況）。',
+          f'{lean}：先碰到 {fp(t1)} 的機率約 {up}%，先跌到 {fp(s1)} 約 {dn}%，兩邊都沒碰到約 {no}%。']
+    for m, nm in ((20, '月線'), (60, '季線')):
+        q = OL.deduct(C, m)
+        if q: ex.append(f"{nm}扣抵：未來 5 天扣掉的平均價是 {fp(q)}，{'低' if q < p else '高'}於現價，股價守在這附近的話{nm}會往{'上，形成支撐' if q < p else '下，形成壓力'}。")
+    tn = min(OL.turn([r[1] for r in k], [r[2] for r in k]), key=lambda z: z[2], default=None)
+    if tn: ex.append(f"轉折日：從近 60 日{tn[0]}算起第 {tn[1]} 個交易日，" + (f'今天就是 {tn[3]} 日轉折' if not tn[2] else f'再 {tn[2]} 個交易日是 {tn[3]} 日轉折') + '。回測顯示轉折日只比平常略容易變盤，當提醒就好。')
+    loss = lambda e: f'買 10 萬元，停損約虧 {(e-s1)/e*100000:,.0f} 元'
+    if v == 0:
+        act = '先不買'; nb = f'目前偏弱，先不接。收盤站上 {fp(t1)} 才算轉強，站上後看 {fp(t2)}；跌破 {fp(s1)} 下一個支撐在 {fp(s2)}。'
+        ho = f'反彈到 {fp(t1)} 附近先賣一半。收盤跌破 {fp(s1)} 就出場，不要攤平，下方看 {fp(s2)}。'
+    else:
+        if v and OL.buyable(x):
+            act = '可小量進場'; nb = f'現價 {fp(p)} 附近可以先買三分之一。{fp(t1)} 賣一半，剩下看 {fp(t2)}；收盤跌破 {fp(s1)} 停損。可能賺 {pct(t1/p-1)}、賠 {pct(s1/p-1)}，{loss(p)}。'
+        else:
+            e = (t1+1.5*s1)/2.5; act = '等價位'
+            if x['far'] <= .15 and e < p*.995: nb = f'現價買不划算（往上 {pct(t1/p-1)}，往下 {pct(s1/p-1)}）。等拉回 {fp(e)} 以下再買，{fp(t1)} 賣一半，收盤跌破 {fp(s1)} 停損，{loss(e)}。或等收盤站上 {fp(t1)} 再買，目標 {fp(t2)}。'
+            elif x['far'] > .15: nb = f"現價比月線高 {x['far']*100:.0f}%，追高風險大。等拉回 {fp(s1)} 附近守住再買；{fp(t1)} 賣一半，跌破 {fp(s2)} 停損。"
+            else: nb = f'往上空間還夠，但歷史勝算不夠好。等收盤站上 {fp(t1)} 再買，目標 {fp(t2)}；跌破 {fp(s1)} 就不考慮。'
+        ho = f'續抱。到 {fp(t1)} 先賣一半，剩下看 {fp(t2)}；收盤跌破 {fp(s1)} 出場。'
+    if spring: nb += '已有破底翻，守住近 5 日低點才算成立。'
+    row = lambda q: [[fp(a), f'{(a/p-1)*100:+.1f}%', '、'.join(w[:3])] for a, w in q]
+    return {'act': act, 'T': row(T), 'S': row(S), 'o': [up, dn, no], 'x': ex}, nb, ho
 
 def analyse(k, inst, row, tg, rep, asof):
     O, H, L, C, V = zip(*k); p = C[-1]; ma = lambda n, e=0: st.mean(C[len(C)-n-e:len(C)-e])
@@ -92,21 +123,9 @@ def analyse(k, inst, row, tg, rep, asof):
     tot = s_t*2 + s_c; v = 2 if tot >= 2 else 0 if tot <= -2 else 1
     head = {2: '偏強', 1: '觀望', 0: '偏弱'}[v]
     why = f"技術面{word(s_t, '偏強', '還沒表態', '偏弱')}、法人近5日{word(s_c, '偏買', '沒有明顯方向', '偏賣')}" + ('' if zz is None else f"、估值{zn(zz)}")
-    stop = min(L[-10:]); heat = [x for x, y in ((f'K 已到 {K[-1]:.0f}', K[-1] >= 80), (f'比月線高 {(p/m20-1)*100:.0f}%', p > m20*1.08)) if y]; a1, a2 = max(m10, m20), min(m10, m20); nm = {m10: '10 日線', m20: '月線'}
-    if v == 2:
-        nb = f"先不追高（{'、'.join(heat)}）。等拉回{nm[a1]} {fp(a1)} 附近沒有跌破再考慮。" if heat else f'可以列入優先觀察。拉回{nm[a1]} {fp(a1)} 附近守得住再考慮，不要一次買滿。'
-        if s_v < 0: nb += '估值已經偏高，部位要更小。'
-        ho = f'趨勢還在，可以續抱。收盤跌破{nm[a1]} {fp(a1)} 先減碼，再跌破{nm[a2]} {fp(a2)} 就考慮出場。'
-    elif v == 1:
-        need = ([f'收盤站上月線 {fp(m20)}'] if p < m20 else []) + ([f'站上 5 日線 {fp(m5)}'] if p < m5 else []) + ([] if gold else ['KD 重新黃金交叉']) + (['法人由賣轉買'] if s_c < 0 else [])
-        nb = '先等訊號：' + '、'.join(need or ['帶量突破 20 日高點 ' + fp(high20)]) + '。'
-        if spring: nb += f'已有破底翻，守住 {fp(min(L[-5:]))} 才算成立。'
-        ho = f'先不加碼。跌破近10日低點 {fp(stop)}，代表轉弱，要考慮出場。'
-    else:
-        nb = f'先不要接。至少等收盤站回 5 日線 {fp(m5)}、KD 黃金交叉，而且法人不再連續賣超。' + ('估值雖低，但便宜不等於止跌。' if s_v > 0 else '')
-        ho = f"反彈到月線 {fp(m20)} 站不上去就減碼；{'今天已是近10日最低點附近，' if p <= stop*1.02 else ''}跌破 {fp(stop)} 不要再攤平。"
-    if v20 * p * 1000 < 2e7: nb += '成交量很小，買賣價差會吃掉獲利。'
-    return {'t': head, 'v': v, 'w': why, 'tags': tags, 's': [['技術面', tech], ['KD', kd], ['成交量', vol], ['法人買賣', chips], ['法人預估', '；'.join(est) + '。']], 'n': nb, 'h': ho}
+    g, nb, ho = plan(k, v, spring)
+    if v20 * p * 1000 < 2e7: nb += '成交量很小，買賣價差會吃掉獲利，部位要更小。'
+    return {'t': head, 'v': v, 'w': why, 'tags': tags, 's': [['技術面', tech], ['KD', kd], ['成交量', vol], ['法人買賣', chips], ['法人預估', '；'.join(est) + '。']], 'n': nb, 'h': ho, 'g': g}
 
 def main():
     meta = json.loads((WEB/'meta.json').read_text(encoding='utf-8')); S = {r[0]: r for r in json.loads((WEB/'stocks.json').read_text(encoding='utf-8'))}
@@ -119,7 +138,9 @@ def main():
             k = [r for r in x['k'] if r]; i = [r for r in x['i'] if r]
             if len(k) < 61 or not x['k'][-1]: short.append(c); continue
             out[c] = analyse(k, i, S[c], T.get(c, []), R.get(c, {}), meta['asof'])
-    (WEB/'brief.json').write_text(json.dumps({'asof': meta['asof'], 'b': out}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    B = WEB/'b'; B.mkdir(exist_ok=True)      # 依代號末兩碼分檔，手機只下載需要的那一份
+    for q in range(100):
+        (B/f'{q:02d}.json').write_text(json.dumps({'asof': meta['asof'], 'b': {c: v for c, v in out.items() if c[-2:] == f'{q:02d}'}}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     from collections import Counter
     print('個股總結', meta['asof'], len(out), '檔；資料不足', len(short), Counter(x['t'] for x in out.values()), Counter(t for x in out.values() for t in x['tags']).most_common())
 if __name__ == '__main__': main()

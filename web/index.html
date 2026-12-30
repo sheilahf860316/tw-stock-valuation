@@ -96,6 +96,7 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
 .bf .pill{font-size:14px;padding:4px 11px}.v0{background:#2f7d55;color:#fff}.v1{background:#5a6d82;color:#fff}.v2{background:#c23a3c;color:#fff}
 .tg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.tg span{background:var(--chip);border-radius:7px;padding:3px 9px;font-size:13px}
 .nx{background:var(--bg);border-radius:10px;padding:10px 12px;margin:8px 0}.nx p{margin:4px 0}.nx b{color:var(--ma5)}
+.bf .lv{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}.bf .lv th{text-align:left;font-size:15px;padding:4px 0}.bf .lv td{padding:7px 8px 7px 0;border-top:1px solid var(--line);vertical-align:top;line-height:1.45}.bf .lv td:first-child{white-space:nowrap;color:var(--ink2)}.bf .lv td:nth-child(2){white-space:nowrap}.bf .lv td span{font-size:12.5px}.bf .od{display:flex;gap:2px;border-radius:7px;overflow:hidden}.bf .od i{font-style:normal;font-size:12.5px;color:#fff;padding:5px 4px;text-align:center;white-space:nowrap;min-width:92px}.bf h3{font-size:15px;margin:12px 0 4px}.bf ul{margin:0 0 12px;padding-left:18px;font-size:14px}.bf li{margin:4px 0}
 .bf dl{margin:0;display:grid;grid-template-columns:68px 1fr;gap:7px 8px;font-size:14px}.bf dt{color:var(--ink2)}.bf dd{margin:0}
 .foot{font-size:12px;color:var(--ink3);margin-top:14px;text-align:center}
 .hide{display:none!important}
@@ -483,15 +484,18 @@ function renderK(){
 }
 
 /* ---------- 個股總結 ---------- */
-let BF;
+let BF={};
 async function renderBrief(code){
-  if(!BF){try{BF=await get('brief.json');}catch(e){BF={b:{}};}}
-  if(code!==st.code)return;const b=BF.b[code],q=$('#brief');
+  const bk=code.slice(-2);if(!BF[bk]){try{BF[bk]=await get('b/'+bk+'.json');}catch(e){BF[bk]={b:{}};}}
+  if(code!==st.code)return;const b=BF[bk].b[code],q=$('#brief');
   q.innerHTML=!b?'<h2 style="margin:0">個股總結</h2><p class="lab">日 K 資料不足 61 天，暫時無法整理。</p>'
     :`<div class="top"><h2>個股總結</h2><span class="pill v${b.v}">${esc(b.t)}</span></div><div class="lab">${esc(b.w)}</div>`
     +(b.tags.length?`<div class="tg">${b.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:'')
-    +`<div class="nx"><p><b>還沒買</b>　${esc(b.n)}</p><p><b>已經持有</b>　${esc(b.h)}</p></div>`
-    +`<dl>${b.s.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl><p class="lab" style="margin:8px 0 0">依固定規則整理收盤資料，不是漲跌預測。</p>`;
+    +(b.g?`<table class="lv"><tr><th colspan="3">這一波可能到哪裡</th></tr>${[...b.g.T.map((x,i)=>['up','目標 '+(i+1),x]).reverse(),...b.g.S.map((x,i)=>['down','支撐 '+(i+1),x])].map(r=>`<tr><td>${r[1]}</td><td class="${r[0]}"><b>${r[2][0]}</b><br><span>${r[2][1]}</span></td><td>${esc(r[2][2])}</td></tr>`).join('')}</table>`
+      +`<div class="od"><i style="flex:${b.g.o[0]};background:var(--up)">先到目標1　${b.g.o[0]}%</i><i style="flex:${b.g.o[1]};background:var(--down)">先到支撐1　${b.g.o[1]}%</i></div><p class="lab" style="margin:4px 0 10px">未來 10 個交易日，依歷史上類似位置統計；其餘 ${b.g.o[2]}% 兩邊都沒碰到。</p>`:'')
+    +`<div class="nx"><p><b>還沒買${b.g?'：'+esc(b.g.act):''}</b><br>${esc(b.n)}</p><p><b>已經持有</b><br>${esc(b.h)}</p></div>`
+    +(b.g?`<h3>為什麼這樣判斷</h3><ul>${b.g.x.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')
+    +`<dl>${b.s.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl><p class="lab" style="margin:8px 0 0">價位與機率由歷史量價統計算出，不保證發生。回測 2024–2026 年，只照「可小量進場」買，10 天內碰到目標或支撐就賣，扣成本後平均每筆約虧 0.2%～0.3%。所以請用它管理進出場，不要單靠它決定買哪一檔。</p>`;
 }
 
 /* ---------- WIN view ---------- */
