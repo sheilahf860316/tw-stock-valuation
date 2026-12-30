@@ -24,6 +24,11 @@ html,body{margin:0;background:var(--bg);color:var(--ink);
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:0 0 auto;border:0;background:var(--chip);color:var(--ink);border-radius:18px;padding:7px 12px;font-size:14px;cursor:pointer}
 .chip.on{background:var(--accent);color:#fff;font-weight:600}
+.sub{display:flex;gap:18px;border-bottom:1px solid var(--line);margin:0 2px}
+.sub button{border:0;background:none;color:var(--ink2);font-size:16px;padding:10px 2px;cursor:pointer;border-bottom:3px solid transparent}
+.sub button.on{color:var(--ink);font-weight:700;border-color:var(--accent)}
+.mh{margin:6px 2px 0}.mh h1{font-size:22px;margin:0}.mh p{margin:4px 0 0;font-size:14px;color:var(--ink2);line-height:1.6}
+#nav{margin-bottom:10px}
 .head{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin:4px 2px 10px}
 .head h1{font-size:22px;margin:0;font-weight:700}
 .head h1 small{font-size:14px;color:var(--ink2);font-weight:400;margin-left:6px}
@@ -95,18 +100,25 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
 </head>
 <body>
 <div class="wrap">
-  <div class="srch"><input id="q" type="search" placeholder="搜尋代號或名稱" autocomplete="off" aria-label="搜尋股票"><div id="hits" class="hits hide"></div></div>
-  <div class="chips" id="chips"></div>
-  <div class="head">
-    <h1 id="nm"></h1>
-    <div class="px"><b id="px"></b><span id="chg"></span></div>
+  <nav class="tabs" id="nav" aria-label="主選單">
+    <button class="tab" data-n="stock">個股</button>
+    <button class="tab" data-n="win">贏勢股</button>
+    <button class="tab" data-n="all">全市場</button>
+  </nav>
+  <div class="srch"><input id="q" type="search" placeholder="搜尋代號或名稱，查看個股" autocomplete="off" aria-label="搜尋股票"><div id="hits" class="hits hide"></div></div>
+  <div id="stk">
+    <div class="lab" id="fav-l">自選股</div>
+    <div class="chips" id="chips"></div>
+    <div class="head">
+      <h1 id="nm"></h1>
+      <div class="px"><b id="px"></b><span id="chg"></span></div>
+    </div>
+    <div class="sub" id="tabs">
+      <button data-t="pe">本益比位階</button>
+      <button data-t="k">K線・法人</button>
+    </div>
   </div>
-  <div class="tabs" id="tabs">
-    <button class="tab on" data-t="pe">本益比位階</button>
-    <button class="tab" data-t="k">K線・法人</button>
-    <button class="tab" data-t="win">贏勢股</button>
-    <button class="tab" data-t="all">全市場</button>
-  </div>
+  <div id="mkt" class="mh hide"><h1 id="mkt-t"></h1><p id="mkt-s"></p></div>
 
   <!-- PE -->
   <section id="v-pe">
@@ -187,11 +199,12 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
 
   <!-- WIN -->
   <section id="v-win" class="hide">
-    <div class="card"><h2>今日 Top 5<small id="w-now-s"></small></h2><div id="w-now"></div>
-      <p class="note">每天收盤後重新評分。這是當天的排名，實際換股只在每月 16 日。</p></div>
-    <div class="card"><h2>本月持有<small id="w-cur-s"></small></h2><div class="scroll"><table class="tbl" id="w-cur"></table></div></div>
-    <div class="card"><h2>歷史換股紀錄<small>等權重、未計手續費與稅</small></h2><div id="w-hist"></div></div>
-    <div class="card"><h2>跟官方名單比對</h2><div id="w-chk"></div></div>
+    <div class="card"><h2>最新 Top 5<small id="w-now-s"></small></h2><div id="w-now"></div>
+      <p class="note">右側是總分（0–100）。點股票可看個股。</p></div>
+    <div class="card"><h2>近期每日 Top 5</h2><div class="scroll"><table class="tbl" id="w-day"></table></div></div>
+    <div class="card"><h2>這個月要持有的 5 檔<small id="w-cur-s"></small></h2><div class="scroll"><table class="tbl" id="w-cur"></table></div></div>
+    <div class="card"><h2>過去每月 16 日選股的報酬<small>五檔等金額，未計手續費與稅</small></h2><div id="w-hist"></div></div>
+    <div class="card"><details><summary>跟股市隱者公開名單的差異</summary><p class="note">官方每月 16 日的 5 檔，在我們的排名是第幾名。數字越小越接近。</p><div id="w-chk"></div></details></div>
     <div class="card note"><h2>選股條件</h2>
       <p>依股市隱者公開說明<b>自行重建</b>，不是官方公式。官方只公開：總分由基本面、技術面、籌碼面組成，基本面比重最高；基本面看未來營收、淨利成長動能與市場預估上修；每月 16 日收盤後選股，持有到下個月 16 日，等金額買進。</p>
       <p><b>我們採用的權重</b>：基本面 60%、技術面 20%、籌碼面 20%。各指標換成當天候選股的百分位後平均。</p>
@@ -203,12 +216,13 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
   <!-- ALL -->
   <section id="v-all" class="hide">
     <div class="card">
-      <h2>全市場<small id="all-sub"></small></h2>
-      <div class="row"><div class="seg" id="s-mk"><button data-v="fav">自選</button><button data-v="">全部</button><button data-v="twse">上市</button><button data-v="tpex">上櫃</button></div></div>
+      <h2>篩選結果<small id="all-sub"></small></h2>
+      <div class="row"><div class="seg" id="s-mk"><button data-v="fav">自選</button><button data-v="">全部</button><button data-v="twse">上市</button><button data-v="tpex">上櫃</button></div>
+        <div class="seg" id="s-ay"><button data-v="this">今年EPS</button><button data-v="next">明年EPS</button><button data-v="ttm">近四季</button></div></div>
       <div class="zf" id="zf"></div>
       <div class="scroll"><table class="tbl" id="all-tbl"></table></div>
       <button class="more hide" id="more">再顯示 100 檔</button>
-      <p class="note">點欄位標題可排序，點任一列看個股。位階一律用近 5 年計算，EPS 種類與「本益比位階」分頁的設定連動。沒有券商預估或資料不足的股票不顯示位階。</p>
+      <p class="note">點欄位標題可排序，點任一列看個股。位階用近 5 年計算。顯示「—」的股票是沒有券商預估、虧損，或歷史資料不足。</p>
     </div>
   </section>
 
@@ -332,7 +346,7 @@ function renderHead(){
   $('#star').onclick=()=>{st.fav=st.fav.includes(st.code)?st.fav.filter(c=>c!==st.code):[...st.fav,st.code];save();render();};
   $('#px').textContent=fp(a[4]);$('#px').className=cls(ch);
   $('#chg').innerHTML=`<span class="${cls(ch)}">${ch>0?'▲':ch<0?'▼':''}${fp(Math.abs(ch))}（${(b?ch/b[4]*100:0).toFixed(2)}%）</span> <span class="lab">${a[0].slice(5).replace('-','/')} 收盤</span>`;
-  $('#chips').innerHTML=st.fav.filter(c=>S[c]).map(c=>`<button class="chip ${c===st.code?'on':''}" data-c="${c}">${D.names[c]}</button>`).join('');
+  $('#fav-l').textContent=st.fav.length?'自選股（按股名旁的 ★ 加入或移除）':'還沒有自選股，按股名旁的 ★ 加入';$('#chips').innerHTML=st.fav.filter(c=>S[c]).map(c=>`<button class="chip ${c===st.code?'on':''}" data-c="${c}">${D.names[c]}</button>`).join('');
 }
 
 /* ---------- PE view ---------- */
@@ -344,7 +358,7 @@ function renderPE(){
   $('#pe-l').textContent=tt?'目前股價 ÷ 近四季EPS':`目前股價 ÷ ${+D.asof.slice(0,4)+(st.year==='this'?0:1)} 預估EPS`;
   if(r.none){
     const alt=!tt&&!peCalc(st.code,'ttm',st.win).none;
-    $('#pe-w').innerHTML=(r.cur.e==null?(tt?'近四季虧損或官方沒有公布本益比，無法計算位階。':'目前找不到這檔股票的 FactSet 預估 EPS。'):r.cur.pe>100?'本益比超過 100 倍，不計算位階。':'有效資料只有 '+r.n+' 個月，少於 24 個月，不計算位階。')+(alt?' 可改看「近四季」。':'');
+    $('#pe-w').innerHTML=(r.cur.e==null?(tt?'近四季虧損或官方沒有公布本益比，無法計算位階。':'目前找不到這檔股票的 FactSet 預估 EPS。'):r.cur.pe>100?'本益比超過 100 倍，不計算位階。':'有效資料只有 '+r.n+' 個月，少於 24 個月，不計算位階。')+(alt?'<br><button class="more" id="to-ttm">改看近四季 EPS 的位階</button>':'');if(alt)$('#to-ttm').onclick=()=>{st.year='ttm';save();render();};
     ['z','pe','eps','mu','sd'].forEach(i=>$('#'+i).textContent='—');$('#zone').textContent='無位階';$('#zone').style.background='var(--chip)';$('#zone').style.color='var(--ink2)';
     if(r.cur.pe!=null)$('#pe').textContent=r.cur.pe.toFixed(1)+'x';if(r.cur.e!=null)$('#eps').textContent=fmt(r.cur.e);
     $('#eps-l').textContent=tt?'近四季EPS':'預估EPS';return;}
@@ -471,14 +485,15 @@ async function renderWin(){
   $('#w-now-s').textContent=`${WIN.asof}・${WIN.n} 檔候選`;
   $('#w-now').innerHTML=WIN.now.slice(0,5).map((x,i)=>`<button class="wr" data-c="${x[0]}"><span class="rk">${i+1}</span><span>${nm(x[0])}<br><span class="lab">基本 ${x[2]}・技術 ${x[3]}・籌碼 ${x[4]}</span></span><span class="sc">${x[1]}</span></button>`).join('')
     +`<details><summary>第 6–20 名</summary>${WIN.now.slice(5).map((x,i)=>`<button class="wr" data-c="${x[0]}"><span class="rk">${i+6}</span><span>${nm(x[0])}</span><span class="sc">${x[1]}</span></button>`).join('')}</details>`;
+  $('#w-day').innerHTML=(WIN.days||[]).map(x=>`<tr><td>${x[0].slice(5).replace('-','/')}</td>${x[1].map(c=>`<td data-c="${c}" style="text-align:left">${D.names[c]||c}</td>`).join('')}</tr>`).join('');
   const cur=WIN.hist.find(h=>h.open);
   if(cur){const n=new Date(cur.d+'T00:00');n.setMonth(n.getMonth()+1,16);
     $('#w-cur-s').textContent=`${cur.d} 選出，下次換股 ${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-16（休市順延）`;
-    $('#w-cur').innerHTML='<tr><th>股票</th><th>選股分數</th><th>買進價</th><th>最新價</th><th>報酬</th></tr>'+cur.p.map(x=>`<tr data-c="${x[0]}"><td>${nm(x[0])}</td><td>${x[1]}</td><td>${fp(x[5])}</td><td>${fp(x[6])}</td><td>${pc((x[6]/x[5]-1)*100)}</td></tr>`).join('')
-      +`<tr><td><b>五檔平均</b></td><td></td><td></td><td></td><td><b>${pc(cur.r)}</b></td></tr><tr><td>全部候選股中位數</td><td></td><td></td><td></td><td>${pc(cur.m)}</td></tr>`;}
+    $('#w-cur').innerHTML='<tr><th>股票</th><th>買進價</th><th>最新價</th><th>報酬</th></tr>'+cur.p.map(x=>`<tr data-c="${x[0]}"><td>${nm(x[0])}</td><td>${fp(x[5])}</td><td>${fp(x[6])}</td><td>${pc((x[6]/x[5]-1)*100)}</td></tr>`).join('')
+      +`<tr><td><b>五檔平均</b></td><td></td><td></td><td><b>${pc(cur.r)}</b></td></tr><tr><td>同期候選股中位數</td><td></td><td></td><td>${pc(cur.m)}</td></tr>`;}
   else $('#w-cur').innerHTML='<tr><td>資料不足</td></tr>';
   const old=WIN.hist.filter(h=>!h.open);
-  $('#w-hist').innerHTML=old.map(h=>`<div class="hr"><div><b>${h.d} → ${h.e}</b><span>Top 5 ${pc(h.r)}　候選股中位數 ${pc(h.m)}</span></div><div class="lab">${h.p.map(x=>`${D.names[x[0]]||x[0]} ${pc((x[6]/x[5]-1)*100,0)}`).join('、')}</div></div>`).join('')||'<p class="note">尚無完整月份。</p>';
+  $('#w-hist').innerHTML=old.map(h=>`<div class="hr"><div><b>${h.d} → ${h.e}</b><span>Top 5 ${pc(h.r)}　全體中位數 ${pc(h.m)}</span></div><div class="lab">${h.p.map(x=>`${D.names[x[0]]||x[0]} ${pc((x[6]/x[5]-1)*100,0)}`).join('、')}</div></div>`).join('')||'<p class="note">尚無完整月份。</p>';
   $('#w-chk').innerHTML=WIN.check.slice().reverse().map(c=>`<div class="hr"><div><b>${c.d} 官方 Top 5</b><span>共 ${c.n} 檔候選</span></div><div class="lab">${c.pos.map(x=>`${D.names[x[0]]||x[0]}：${x[1]?'我們排第 '+x[1]:'未列入候選'}`).join('、')}</div></div>`).join('')||'<p class="note">尚無可比對月份。</p>';
 }
 $('#v-win').onclick=e=>{const b=e.target.closest('[data-c]');if(b)pick(b.dataset.c,'pe');};
@@ -489,7 +504,7 @@ function renderAll(){
   const P=PI[st.year];const zOf=r=>r[P]?r[P][3]:null;
   const base=ALL.filter(r=>st.mk==='fav'?st.fav.includes(r[0]):!st.mk||r[2]===st.mk);
   const cnt=[0,0,0,0,0];base.forEach(r=>{const z=zoneZ(zOf(r));if(z>=0)cnt[z]++;});
-  $('#zf').innerHTML=`<button data-v="-1" class="${st.zone<0?'on':''}">全部 ${base.length}</button>`+ZN.map((n,i)=>`<button data-v="${i}" class="${st.zone===i?'on':''}" style="background:var(${ZC[i]});color:var(${ZC[i]}i)">${n} ${cnt[i]}</button>`).join('');
+  $('#zf').innerHTML=`<button data-v="-1" class="${st.zone<0?'on':''}">不限 ${base.length}</button>`+ZN.map((n,i)=>`<button data-v="${i}" class="${st.zone===i?'on':''}" style="background:var(${ZC[i]});color:var(${ZC[i]}i)">${n} ${cnt[i]}</button>`).join('');
   const val={c:r=>r[0],p:r=>r[3],g:r=>r[4],z:zOf,e:r=>r[P]&&r[P][0],f:r=>r[9],t:r=>r[10],v:r=>r[5]}[st.sort];
   const L=base.filter(r=>st.zone<0||zoneZ(zOf(r))===st.zone).sort((a,b)=>{const x=val(a),y=val(b);if(x==null)return y==null?0:1;if(y==null)return -1;return (x>y?1:x<y?-1:0)*st.dir;});
   $('#all-sub').textContent=`${YN[st.year]}EPS・近5年・${L.length} 檔`;
@@ -502,20 +517,28 @@ function renderAll(){
 
 /* ---------- wiring ---------- */
 async function render(){
+  if(st.tab==='pe'||st.tab==='k')st.sub=st.tab;
   const code=st.code;
   try{await need(code);}catch(e){$('#asof').textContent='個股資料載入失敗，請再點一次。';return;}
   if(code!==st.code)return;
   renderHead();$('#asof').textContent=`資料日期 ${D.asof}`;
-  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===st.tab));
+  const stock=st.tab==='pe'||st.tab==='k';
+  document.querySelectorAll('#nav .tab').forEach(t=>t.classList.toggle('on',t.dataset.n===(stock?'stock':st.tab)));
+  document.querySelectorAll('#tabs button').forEach(t=>t.classList.toggle('on',t.dataset.t===st.tab));
+  $('#stk').classList.toggle('hide',!stock);$('#mkt').classList.toggle('hide',stock);$('#notes').classList.toggle('hide',st.tab==='win');
+  if(!stock){$('#mkt-t').textContent=st.tab==='win'?'贏勢股':'全市場';
+    $('#mkt-s').textContent=st.tab==='win'?'每天收盤後從全市場選出 Top 5；實際買進只看每月 16 日的名單。這是依公開說明重建的試驗版，不是股市隱者的官方名單。':`全部上市櫃股票，依本益比位階由便宜到昂貴篩選。資料日期 ${D.asof}`;}
   ['pe','k','win','all'].forEach(t=>$('#v-'+t).classList.toggle('hide',t!==st.tab));
-  document.querySelectorAll('#s-year button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.year));
+  document.querySelectorAll('#s-year button,#s-ay button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.year));
   document.querySelectorAll('#s-win button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.win));
   document.querySelectorAll('#s-krange button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.kr));
   if(st.tab==='pe')renderPE();else if(st.tab==='k')renderK();else if(st.tab==='win')await renderWin();else renderAll();
 }
 $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.code=b.dataset.c;save();render();};
-$('#tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;st.tab=b.dataset.t;save();render();};
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.tab=b.dataset.t;save();render();};
+$('#nav').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;st.tab=b.dataset.n==='stock'?(st.sub||'pe'):b.dataset.n;save();render();window.scrollTo(0,0);};
 $('#s-year').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.year=b.dataset.v;save();render();};
+$('#s-ay').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.year=b.dataset.v;save();render();};
 $('#s-win').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.win=+b.dataset.v;save();render();};
 $('#s-krange').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.kr=+b.dataset.v;save();render();};
 const pick=(c,tab)=>{st.code=c;if(tab)st.tab=tab;save();$('#hits').classList.add('hide');$('#q').value='';render();window.scrollTo(0,0);};

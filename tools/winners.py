@@ -112,6 +112,7 @@ def main():
         uni = st.median(price(D, r[1], end) / price(D, r[1], d) - 1 for r in R)
         hist.append({'d': iso(d), 'e': iso(end), 'open': end == last and i + 1 == len(reb), 'p': t5, 'r': round(st.mean(ret) * 100, 1), 'm': round(uni * 100, 1), 'n': len(R)})
     now = rank(D, last)
+    daily = [[iso(d), [x[1] for x in rank(D, d)[:5]]] for d in cont[-10:] if d >= start][::-1]
     chk = []
     for d, L in json.loads((ROOT / 'official_top5.json').read_text()).items():
         k = d.replace('-', '')
@@ -119,7 +120,7 @@ def main():
         if k in ranks and ranks[k]:
             pos = {r[1]: j + 1 for j, r in enumerate(ranks[k])}
             chk.append({'d': d, 'n': len(pos), 'pos': [[c, pos.get(c)] for c in L]})
-    out = {'asof': iso(last), 'now': top(now, 20), 'n': len(now), 'hist': hist[::-1], 'check': chk}
+    out = {'asof': iso(last), 'now': top(now, 20), 'n': len(now), 'days': daily, 'hist': hist[::-1], 'check': chk}
     (ROOT / 'web' / 'winners.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     nm = lambda c: f'{D.name.get(c, "")}{c}'
     print('今日', iso(last), out['n'], [(nm(x[0]), x[1:]) for x in out['now'][:5]])

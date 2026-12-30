@@ -100,7 +100,7 @@ def worker(mk, a, today, errs):
             m -= 1
             if not m: y, m = y - 1, 12
         print(mk, '月底完成', n, flush=True)
-    want_q, want_i, gq, gi = (250, 120, 0, 0) if a.backfill else (5, 5, 0, 0)
+    want_q, want_i, gq, gi = (a.days, a.inst, 0, 0) if a.backfill else (5, 5, 0, 0)
     for i, d in enumerate(weekdays_back(today)):
         if gq >= want_q or i > want_q * 1.3 + 15: break
         if safe('quote', d):
@@ -111,10 +111,11 @@ def worker(mk, a, today, errs):
     print(mk, '完成 K', gq, '法人', gi, flush=True)
 
 def main():
-    p = argparse.ArgumentParser(); p.add_argument('--backfill', action='store_true'); a = p.parse_args()
+    p = argparse.ArgumentParser(); p.add_argument('--backfill', action='store_true')
+    p.add_argument('--days', type=int, default=250); p.add_argument('--inst', type=int, default=120); p.add_argument('--market', choices=['twse', 'tpex']); a = p.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date(); errs = []
-    ts = [threading.Thread(target=worker, args=(m, a, today, errs)) for m in ('twse', 'tpex')]
+    ts = [threading.Thread(target=worker, args=(m, a, today, errs)) for m in ('twse', 'tpex') if a.market in (None, m)]
     [t.start() for t in ts]; [t.join() for t in ts]
     print('錯誤', len(errs)); sys.exit(bool(errs))
 
