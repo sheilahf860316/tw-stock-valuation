@@ -1,0 +1,31 @@
+name: 每日更新
+on:
+  schedule:
+    - cron: '0 14 * * 1-5'      # 台灣時間週一到週五 22:00
+  workflow_dispatch:
+    inputs:
+      backfill: {description: 補歷史資料, type: boolean, default: false}
+permissions: {contents: write, pages: write, id-token: write}
+concurrency: {group: daily}
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    environment: {name: github-pages, url: '${{ steps.p.outputs.page_url }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: sh tools/daily.sh ${{ inputs.backfill && '--backfill' || '' }}
+      - name: 儲存新資料
+        if: always()
+        run: |
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add cache/market cache/revenue factset_eps.csv
+          git diff --cached --quiet || (git commit -qm "data: $(TZ=Asia/Taipei date +%F)" && git pull -q --rebase && git push -q)
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: web}
+      - id: p
+        uses: actions/deploy-pages@v4

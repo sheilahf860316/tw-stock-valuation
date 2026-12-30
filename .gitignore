@@ -1,0 +1,10 @@
+/backup/
+/reference/
+/data.json
+/index.html
+/template.html
+/cache/*.json
+/web/d/
+/web/*.json
+__pycache__/
+.DS_Store
