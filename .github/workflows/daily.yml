@@ -24,7 +24,7 @@ jobs:
         run: |
           git config user.name github-actions
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add cache/market cache/revenue factset_eps.csv
+          git add cache/market cache/revenue factset_eps.csv factset_target.csv
           git diff --cached --quiet || (git commit -qm "data: $(TZ=Asia/Taipei date +%F)" && git pull -q --rebase && git push -q)
       - run: sh tools/page.sh
       - uses: actions/configure-pages@v5

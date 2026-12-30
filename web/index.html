@@ -92,6 +92,11 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
 .more{width:100%;border:0;border-radius:10px;background:var(--chip);color:var(--ink);padding:12px;font-size:14px;margin-top:10px;cursor:pointer}
 .tbl th[data-s]{cursor:pointer}.tbl tr[data-c]{cursor:pointer}
 .warn{background:var(--chip);border-radius:10px;padding:10px;font-size:13px;margin-top:10px}
+.bf{font-size:14.5px;line-height:1.7}.bf .top{display:flex;justify-content:space-between;align-items:center;gap:8px}.bf .top h2{margin:0;font-size:17px}
+.bf .pill{font-size:14px;padding:4px 11px}.v0{background:#2f7d55;color:#fff}.v1{background:#5a6d82;color:#fff}.v2{background:#c23a3c;color:#fff}
+.tg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.tg span{background:var(--chip);border-radius:7px;padding:3px 9px;font-size:13px}
+.nx{background:var(--bg);border-radius:10px;padding:10px 12px;margin:8px 0}.nx p{margin:4px 0}.nx b{color:var(--ma5)}
+.bf dl{margin:0;display:grid;grid-template-columns:68px 1fr;gap:7px 8px;font-size:14px}.bf dt{color:var(--ink2)}.bf dd{margin:0}
 .foot{font-size:12px;color:var(--ink3);margin-top:14px;text-align:center}
 .hide{display:none!important}
 @media(min-width:900px){.wrap{max-width:1180px}#v-pe:not(.hide){display:grid;grid-template-columns:1fr 1fr;column-gap:12px;align-items:start}#v-pe .wide{grid-column:1/-1}}
@@ -117,6 +122,7 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
       <button data-t="pe">本益比位階</button>
       <button data-t="k">K線・法人</button>
     </div>
+    <div class="card bf" id="brief"></div>
   </div>
   <div id="mkt" class="mh hide"><h1 id="mkt-t"></h1><p id="mkt-s"></p></div>
 
@@ -477,6 +483,18 @@ function renderK(){
     return `<tr><td>${I.d[i][0]}</td><td>${fp(I.d[i][4])}</td><td class="${cls(g)}">${g.toFixed(2)}</td>${q?cell(q[1])+cell(q[2])+cell(q[3])+cell(q[4]):'<td>—</td>'.repeat(4)}<td>${fmt(I.d[i][5],0)}</td></tr>`;}).reverse().join('');
 }
 
+/* ---------- 個股總結 ---------- */
+let BF;
+async function renderBrief(code){
+  if(!BF){try{BF=await get('brief.json');}catch(e){BF={b:{}};}}
+  if(code!==st.code)return;const b=BF.b[code],q=$('#brief');
+  q.innerHTML=!b?'<h2 style="margin:0">個股總結</h2><p class="lab">日 K 資料不足 61 天，暫時無法整理。</p>'
+    :`<div class="top"><h2>個股總結</h2><span class="pill v${b.v}">${esc(b.t)}</span></div><div class="lab">${esc(b.w)}</div>`
+    +(b.tags.length?`<div class="tg">${b.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:'')
+    +`<div class="nx"><p><b>還沒買</b>　${esc(b.n)}</p><p><b>已經持有</b>　${esc(b.h)}</p></div>`
+    +`<dl>${b.s.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl><p class="lab" style="margin:8px 0 0">依固定規則整理收盤資料，不是漲跌預測。</p>`;
+}
+
 /* ---------- WIN view ---------- */
 let WIN;
 async function renderWin(){
@@ -533,6 +551,7 @@ async function render(){
   document.querySelectorAll('#s-win button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.win));
   document.querySelectorAll('#s-krange button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.kr));
   if(st.tab==='pe')renderPE();else if(st.tab==='k')renderK();else if(st.tab==='win')await renderWin();else renderAll();
+  if(stock)renderBrief(code);
 }
 $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.code=b.dataset.c;save();render();};
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.tab=b.dataset.t;save();render();};
