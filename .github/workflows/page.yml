@@ -1,6 +1,6 @@
 name: 發布頁面
 on:
-  push: {branches: [main], paths: ['web/**', 'tools/**', 'official_top5.json', 'manual_eps.csv']}
+  push: {branches: [main], paths: ['web/**', 'tools/**', 'official_top5.json', 'winner_weights.json', 'manual_eps.csv']}
   workflow_dispatch:
 permissions: {contents: read, pages: write, id-token: write}
 concurrency: {group: page}

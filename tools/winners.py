@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """贏勢股（依股市隱者公開說明自行重建，非官方公式）→ web/winners.json
 
-總分 ＝ 基本面 60% ＋ 技術面 20% ＋ 籌碼面 20%，各指標先換成當天全體候選股的百分位（0–100）。
-  基本面：近3月營收年增、營收加速（近3月年增 − 近12月年增）、近四季EPS半年變化、預估明年EPS成長、預估EPS近3月上修
-  技術面：60日漲幅、距月線、距季線、距120日高點
-  籌碼面：外資、投信 20 日買賣超占成交量
+總分 ＝ 24 個指標的加權平均，各指標先換成當天全體候選股的百分位（0–100），缺值給 40。
+權重由 tools/fit.py 用官方每月 16 日名單擬合，存在 winner_weights.json；不是官方公式。
 候選：20 日平均成交金額 ≥ 1 億元。每月 16 日（遇休市順延）收盤選股，持有到下次換股日收盤，等權重。
 只使用選股當天已公布的資料：月營收以次月 10 日後才算已公布。
 """
@@ -12,8 +10,6 @@ import bisect, json, statistics as st
 from pathlib import Path
 from build import load, load_reports
 ROOT = Path(__file__).resolve().parent.parent
-W = {'f': .6, 't': .2, 'c': .2}
-MISSING = 40          # 官方說明：資訊不足的股票分數會較低
 MIN_TURNOVER = 1e8
 
 class Data:
@@ -73,17 +69,40 @@ def factors(D, c, d):
     return {'f': [clip(g3, -1, 3), clip(g3 - g12, -1, 2) if None not in (g3, g12) else None, clip(et, -1, 3), clip(fg, -1, 3), clip(rv, -1, 2)],
             't': [C[-1] / C[-61] - 1, C[-1] / ma(20) - 1, C[-1] / ma(60) - 1, C[-1] / max(C) - 1], 'c': [chip(0), chip(1)]}
 
-def rank(D, d, codes=None):
-    """[(總分, code, f, t, c, 原始指標)]，由高到低。"""
-    F = {c: x for c in (codes or D.px) if (x := factors(D, c, d))}
-    S = {c: {} for c in F}
-    for g, n in (('f', 5), ('t', 4), ('c', 2)):
-        P = []
-        for j in range(n):
-            v = sorted(x[g][j] for x in F.values() if x[g][j] is not None)
-            P.append(lambda x, v=v: MISSING if x is None or len(v) < 20 else 100 * (bisect.bisect_left(v, x) + bisect.bisect_right(v, x)) / 2 / len(v))
-        for c, x in F.items(): S[c][g] = st.mean(P[j](x[g][j]) for j in range(n))
-    return sorted(((sum(W[g] * S[c][g] for g in W), c, S[c]['f'], S[c]['t'], S[c]['c'], F[c]) for c in F), reverse=True)
+N = ['營收年增3月', '營收加速', 'EPS半年變化', '明年EPS成長', 'EPS上修', '60日漲', '距月線', '距季線', '距高點', '外資20', '投信20',
+     '單月年增', '累計12月年增', '月增', '5日漲', '1日漲', '20日漲', '量比', '外資5', '投信5', '外資1', '投信1', '成交額', '低本益比']
+def extra(D, c, d):
+    px = D.px[c]; i = bisect.bisect_right(px, (d, 1e18, 1e18)); p = px[i-61:i]; C = [x[1] for x in p]; V = [x[2] for x in p]
+    ym = back(d, 1 if int(d[6:]) > 10 else 2)
+    a, b = D.rev.get(ym, {}).get(c), D.rev.get(back(ym, 1), {}).get(c)
+    mom = a[0] / b[0] - 1 if a and b and b[0] > 0 else None
+    I = D.inst.get(c, {}); vol = lambda n: sum(V[-n:]) or 1
+    chip = lambda j, n: (sum(I[x[0]][j] for x in p[-n:] if x[0] in I) / vol(n)) if any(x[0] in I for x in p[-n:]) else None
+    e = [x for x in D.eps.get(c, []) if x[0] <= d]
+    ep = e[-1][1] / C[-1] if e and back(e[-1][0], 0) >= back(d, 2) else None
+    return [growth(D, c, ym, 1), growth(D, c, ym, 12), mom, C[-1]/C[-6]-1, C[-1]/C[-2]-1, C[-1]/C[-21]-1, sum(V[-5:])/5/(st.mean(V[-60:]) or 1),
+            chip(0, 5), chip(1, 5), chip(0, 1), chip(1, 1), st.mean(x*y for x, y in zip(C[-20:], V[-20:])), ep]
+def table(D, d):
+    """{code: [各指標百分位 0–1]}"""
+    F = {}
+    for c in D.px:
+        x = factors(D, c, d)
+        if x: F[c] = x['f'] + x['t'] + x['c'] + extra(D, c, d)
+    cols = [sorted(v[j] for v in F.values() if v[j] is not None) for j in range(len(N))]
+    pc = lambda j, x: .4 if x is None or len(cols[j]) < 20 else (bisect.bisect_left(cols[j], x) + bisect.bisect_right(cols[j], x)) / 2 / len(cols[j])
+    return {c: [pc(j, v[j]) for j in range(len(N))] for c, v in F.items()}
+G = {'f': [0, 1, 2, 3, 4, 11, 12, 13, 23], 't': [5, 6, 7, 8, 14, 15, 16, 17, 22], 'c': [9, 10, 18, 19, 20, 21]}
+
+def weights():
+    """tools/fit.py --save 產生；合計為 1。"""
+    x = json.loads((ROOT / 'winner_weights.json').read_text(encoding='utf-8'))['w']
+    return [x.get(n, 0) for n in N]
+
+def rank(D, d):
+    """[(總分, code, f, t, c)]，由高到低。f/t/c 為該面向內的加權平均。"""
+    w = weights(); g = {k: sum(w[j] for j in v) or 1 for k, v in G.items()}
+    return sorted(((100 * sum(a * b for a, b in zip(w, v)), c, *(100 * sum(w[j] * v[j] for j in G[k]) / g[k] for k in 'ftc'))
+                   for c, v in table(D, d).items()), reverse=True)
 
 def rebalance_days(days):
     out = []
@@ -101,7 +120,7 @@ def main():
     start = cont[60] if len(cont) > 60 else last
     iso = lambda d: f'{d[:4]}-{d[4:6]}-{d[6:]}'
     reb = [d for d in rebalance_days(days) if d >= start]
-    top = lambda R, n: [[c, round(s), round(f), round(t), round(k)] for s, c, f, t, k, _ in R[:n]]
+    top = lambda R, n: [[c, round(s), round(f), round(t), round(k)] for s, c, f, t, k in R[:n]]
     hist, ranks = [], {}
     for i, d in enumerate(reb):
         R = ranks[d] = rank(D, d)
@@ -120,7 +139,8 @@ def main():
         if k in ranks and ranks[k]:
             pos = {r[1]: j + 1 for j, r in enumerate(ranks[k])}
             chk.append({'d': d, 'n': len(pos), 'pos': [[c, pos.get(c)] for c in L]})
-    out = {'asof': iso(last), 'now': top(now, 20), 'n': len(now), 'days': daily, 'hist': hist[::-1], 'check': chk}
+    ww = json.loads((ROOT / 'winner_weights.json').read_text(encoding='utf-8'))
+    out = {'w': ww, 'g': {k: round(100 * sum(weights()[j] for j in v)) for k, v in G.items()}, 'asof': iso(last), 'now': top(now, 20), 'n': len(now), 'days': daily, 'hist': hist[::-1], 'check': chk}
     (ROOT / 'web' / 'winners.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     nm = lambda c: f'{D.name.get(c, "")}{c}'
     print('今日', iso(last), out['n'], [(nm(x[0]), x[1:]) for x in out['now'][:5]])

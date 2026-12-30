@@ -213,10 +213,9 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
     <div class="card"><details><summary>跟股市隱者公開名單的差異</summary><p class="note">官方每月 16 日的 5 檔，在我們的排名是第幾名。數字越小越接近。</p><div id="w-chk"></div></details></div>
     <div class="card note"><h2>選股條件</h2>
       <p>依股市隱者公開說明<b>自行重建</b>，不是官方公式。官方只公開：總分由基本面、技術面、籌碼面組成，基本面比重最高；基本面看未來營收、淨利成長動能與市場預估上修；每月 16 日收盤後選股，持有到下個月 16 日，等金額買進。</p>
-      <p><b>我們採用的權重</b>：基本面 60%、技術面 20%、籌碼面 20%。各指標換成當天候選股的百分位後平均。</p>
-      <p><b>基本面</b>：近 3 月營收年增、營收加速、近四季 EPS 半年變化、預估明年 EPS 成長、預估 EPS 近 3 月上修。<b>技術面</b>：60 日漲幅、距月線、距季線、距 120 日高點。<b>籌碼面</b>：外資與投信 20 日買賣超占成交量。</p>
+      <p id="w-wt"></p>
       <p><b>候選股</b>：20 日平均成交金額 1 億元以上。資料不足的指標給 40 分。</p>
-      <p>歷史紀錄期間很短，不能代表未來表現；這不是投資建議。</p></div>
+      <p><b>看過去報酬要打折</b>：權重是用 2025 年 1 月到最近的官方名單推算的，同一段期間的歷史報酬會偏樂觀。這不是投資建議。</p></div>
   </section>
 
   <!-- ALL -->
@@ -503,6 +502,7 @@ async function renderWin(){
   $('#w-now-s').textContent=`${WIN.asof}・${WIN.n} 檔候選`;
   $('#w-now').innerHTML=WIN.now.slice(0,5).map((x,i)=>`<button class="wr" data-c="${x[0]}"><span class="rk">${i+1}</span><span>${nm(x[0])}<br><span class="lab">基本 ${x[2]}・技術 ${x[3]}・籌碼 ${x[4]}</span></span><span class="sc">${x[1]}</span></button>`).join('')
     +`<details><summary>第 6–20 名</summary>${WIN.now.slice(5).map((x,i)=>`<button class="wr" data-c="${x[0]}"><span class="rk">${i+6}</span><span>${nm(x[0])}</span><span class="sc">${x[1]}</span></button>`).join('')}</details>`;
+  if(WIN.w){const w=WIN.w,g=WIN.g;$('#w-wt').innerHTML=`<b>我們採用的權重</b>：用 ${w.months} 個月的官方名單反推，得到基本面 ${g.f}%、技術面 ${g.t}%、籌碼面 ${g.c}%。這跟官方「基本面比重最高」的說法不同，表示還沒有完全還原。主要指標：${Object.entries(w.w).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>`${({外資1:'外資當日買賣超',外資5:'外資 5 日買賣超',外資20:'外資 20 日買賣超',投信1:'投信當日買賣超',投信20:'投信 20 日買賣超','60日漲':'60 日漲幅','20日漲':'20 日漲幅',距高點:'距 120 日高點',成交額:'成交金額'})[x[0]]||x[0]} ${Math.round(x[1]*100)}%`).join('、')}。</p><p><b>準確度</b>：每次留一個月不看，再拿來檢驗。${w.n} 檔可比對的官方選股中，${w.top5} 檔排進我們的前 5，${w.top20} 檔排進前 20。`;}
   $('#w-day').innerHTML=(WIN.days||[]).map(x=>`<tr><td>${x[0].slice(5).replace('-','/')}</td>${x[1].map(c=>`<td data-c="${c}" style="text-align:left">${D.names[c]||c}</td>`).join('')}</tr>`).join('');
   const cur=WIN.hist.find(h=>h.open);
   if(cur){const n=new Date(cur.d+'T00:00');n.setMonth(n.getMonth()+1,16);
