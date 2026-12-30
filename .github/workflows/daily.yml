@@ -1,7 +1,10 @@
 name: 每日更新
 on:
   schedule:
-    - cron: '0 14 * * 1-5'      # 台灣時間週一到週五 22:00
+    # 台灣時間週一到週五 22:00；GitHub 整點常延遲或漏跑，所以避開整點並多排兩次備援（資料已有時很快結束）
+    - cron: '3 14 * * 1-5'
+    - cron: '37 14 * * 1-5'
+    - cron: '23 16 * * 1-5'
   workflow_dispatch:
     inputs:
       backfill: {description: 補歷史資料, type: boolean, default: false}
