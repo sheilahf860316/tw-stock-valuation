@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       backfill: {description: 補歷史資料, type: boolean, default: false}
+      args: {description: 補資料的額外參數（如 --days 590 --inst 500 --market tpex）, type: string, default: ''}
 permissions: {contents: write, pages: write, id-token: write}
 concurrency: {group: daily}
 jobs:
@@ -16,7 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.13'}
-      - run: sh tools/daily.sh ${{ inputs.backfill && '--backfill' || '' }}
+      - run: sh tools/daily.sh ${{ inputs.backfill && '--backfill' || '' }} $EXTRA
+        env: {EXTRA: '${{ inputs.args }}'}
       - name: 儲存新資料
         if: always()
         run: |
