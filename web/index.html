@@ -209,16 +209,17 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
   <section id="v-win" class="hide">
     <div class="card"><h2>最新 Top 5<small id="w-now-s"></small></h2><div id="w-now"></div>
       <p class="note">右側是總分（0–100）。點股票可看個股。</p></div>
+    <div class="card"><h2>大盤紅綠燈<small id="w-lt-s"></small></h2><div id="w-lt"></div></div>
     <div class="card"><h2>累積報酬比較<small id="w-ch-s"></small></h2>
       <div class="seg" id="w-seg" role="group" aria-label="期間"><button data-v="2022">2022 起</button><button data-v="2023-08">2023/8 起</button><button data-v="2024">2024 起</button><button data-v="2025">2025 起</button><button data-v="2026">2026 起</button></div>
-      <div class="kv" id="w-tot"></div>
+      <div class="kv" id="w-tot" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"></div>
       <div class="chart" id="w-ch" style="margin-top:10px"></div>
-      <p class="note">每月 16 日選股，下一個交易日收盤買進，持有到下次換股，逐月連乘。我們與股市隱者已扣手續費和稅（每月約 0.585%），大盤含股息、未扣費。點圖可看每個月的數字。</p>
+      <p class="note">每月 16 日選股，下一個交易日收盤買進，持有到下次換股，逐月連乘。我們與股市隱者已扣手續費和稅（每月約 0.585%），大盤含股息、未扣費。淡紅底是紅燈月。點圖可看每個月的數字。</p>
       <div class="scroll"><table class="tbl" id="w-yr"></table></div>
       <p class="note">年份依買進月份計算。股市隱者 2023 年 8 月以前沒有名單，所以選「2022 起」只比較我們和大盤；2025 年 5 月只查到 3 檔，用 3 檔平均。</p></div>
-    <div class="card"><h2>這個月要持有的 5 檔<small id="w-cur-s"></small></h2><div class="scroll"><table class="tbl" id="w-cur"></table></div></div>
+    <div class="card"><h2>這個月選出的 5 檔<small id="w-cur-s"></small></h2><div class="scroll"><table class="tbl" id="w-cur"></table></div></div>
     <div class="card"><h2>近期每日 Top 5</h2><div class="scroll"><table class="tbl" id="w-day"></table></div></div>
-    <div class="card"><details><summary>每個月我們選的 5 檔與報酬</summary><p class="note">單月報酬，未扣費用。</p><div id="w-hist"></div></details></div>
+    <div class="card"><details><summary>每個月我們選的 5 檔與報酬</summary><p class="note">單月報酬，未扣費用。🔴 是紅燈月，這裡仍列出照買的結果。</p><div id="w-hist"></div></details></div>
     <div class="card"><details><summary>跟股市隱者公開名單的差異</summary><p class="note">官方每月 16 日的 5 檔，在我們的排名是第幾名。只用來對照，沒有用來選股。</p><div id="w-chk"></div></details></div>
     <div class="card note"><h2>選股規則</h2>
       <p><b>這是自家選股，不是股市隱者的名單。</b>規則在 2026 年 12 月 30 日鎖定，不看官方名單，也不因為績效好壞更改。2022 年 1 月到 2023 年 7 月是鎖定後才測的，這段輸給大盤。當時找不到法人預估，兩項預估指標多半沒有作用。</p>
@@ -523,33 +524,40 @@ async function renderWin(){
   $('#w-cur').innerHTML=cur.b?`<tr><th>股票</th><th>${md(cur.b)} 買進價</th><th>${md(cur.e)} 收盤</th><th>報酬</th></tr>`+cur.p.map(x=>`<tr data-c="${x[0]}"><td>${nm(x[0])}</td><td>${fp(x[3])}</td><td>${fp(x[4])}</td><td>${pc(x[2])}</td></tr>`).join('')
       +`<tr><td><b>五檔平均</b></td><td></td><td></td><td><b>${pc(cur.u)}</b></td></tr><tr><td>同期大盤</td><td></td><td></td><td>${pc(cur.m)}</td></tr>`
     :'<tr><th>股票</th><th>狀態</th></tr>'+cur.p.map(x=>`<tr data-c="${x[0]}"><td>${nm(x[0])}</td><td>下一個交易日收盤買進</td></tr>`).join('');
+  const lt=WIN.rec.light,sg=v=>(v>0?'+':'')+v.toFixed(1)+'%';$('#w-lt-s').textContent=lt.d;
+  $('#w-lt').innerHTML=`<p style="margin:4px 0"><b>這個月：${cur.g==null?'等大盤指數公布':red(cur)?'🔴 紅燈，不買':'🟢 綠燈，照買 5 檔'}</b>${cur.g==null?'':`<span class="lab">　${cur.k} 選股日，距半年線 ${sg(cur.g)}</span>`}</p>`
+    +`<p class="lab" style="margin:4px 0">目前大盤距半年線 ${sg(lt.g)}（${lt.g<0?'低於，紅燈區':'高於，綠燈區'}）。只在每月 16 日選股時決定，月中不變。</p>`
+    +`<details><summary>規則與限制</summary><p class="note">選股日收盤，大盤報酬指數（含股息）低於最近 120 個交易日平均就是紅燈，紅燈月賣出並抱現金，其他月份照買。這個規則是看過 2022 到 2026 年的結果後才加的，多出來的報酬大多來自 2022 年；它反應較慢，2026 年 10 月的急跌就沒有擋到。60 個月中大盤單月跌超過 5% 有 8 次，紅燈標到 4 次。</p></details>`;
   renderPerf();
-  $('#w-hist').innerHTML=R.filter(r=>r.b).slice().reverse().map(r=>`<div class="hr"><div><b>${r.k.slice(0,7).replace('-','/')}${r.open?'（持有中）':''}</b><span>我們 ${pc(r.u)}　大盤 ${pc(r.m)}　隱者 ${r.o==null?'—':pc(r.o)}</span></div><div class="lab">${r.p.map(x=>`${x[1]} ${pc(x[2],0)}`).join('、')}</div></div>`).join('');
+  $('#w-hist').innerHTML=R.filter(r=>r.b).slice().reverse().map(r=>`<div class="hr"><div><b>${r.k.slice(0,7).replace('-','/')}${r.g==null?'':red(r)?' 🔴':' 🟢'}${r.open?'（持有中）':''}</b><span>我們 ${pc(r.u)}　大盤 ${pc(r.m)}　隱者 ${r.o==null?'—':pc(r.o)}</span></div><div class="lab">${r.p.map(x=>`${x[1]} ${pc(x[2],0)}`).join('、')}${r.q?`<br>${r.q.join('、')} 有減資或分割跡象，報酬待核對`:''}</div></div>`).join('');
   $('#w-chk').innerHTML=WIN.rec.chk.slice().reverse().map(c=>`<div class="hr"><div><b>${c.d} 官方 Top 5</b><span>共 ${c.n} 檔候選</span></div><div class="lab">${c.pos.map(x=>`${D.names[x[0]]||x[0]}：${x[1]?'我們排第 '+x[1]:'未列入候選'}`).join('、')}</div></div>`).join('')||'<p class="note">尚無可比對月份。</p>';
 }
-const WS=[['我們','u','--s1'],['大盤','m','--s2'],['股市隱者','o','--s3']];
-function cumul(rows,k){let v=1,ok=true;return rows.map(r=>{if(r[k]==null)ok=false;if(!ok)return null;v*=1+(r[k]-(k==='m'?0:WIN.rec.fee))/100;return (v-1)*100;});}
+const WS=[['我們・每月照買','u','--s1'],['我們・紅燈不買','x','--s1','5 4'],['大盤','m','--s2'],['股市隱者','o','--s3']];
+const red=r=>r.g!=null&&r.g<0,ln=s=>`<i class="ln" style="background:${s[3]?`repeating-linear-gradient(90deg,var(${s[2]}) 0 5px,transparent 5px 8px)`:`var(${s[2]})`}"></i>`;
+const mv=(r,k)=>k==='x'?(red(r)?0:r.u):r[k],fee=(r,k)=>k==='m'||(k==='x'&&red(r))?0:WIN.rec.fee;
+function cumul(rows,k){let v=1,ok=true;return rows.map(r=>{const q=mv(r,k);if(q==null)ok=false;if(!ok)return null;v*=1+(q-fee(r,k))/100;return (v-1)*100;});}
 function renderPerf(){
   const wy=st.wy||'2023-08',rows=WIN.rec.rows.filter(r=>r.b&&r.k>=wy),pct=v=>v==null?'—':(v>0?'+':'')+Math.round(v)+'%',C=WS.map(s=>[0,...cumul(rows,s[1])]);
   const lab=[rows[0].b,...rows.map(r=>r.e)],n=lab.length;
   document.querySelectorAll('#w-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===wy));
   $('#w-ch-s').textContent=`${lab[0]} → ${lab[n-1]}`;
   const endOf=c=>{let i=n-1;while(i>0&&c[i]==null)i--;return i;};
-  $('#w-tot').innerHTML=WS.map((s,j)=>{const i=endOf(C[j]);return `<div><span class="lab"><i class="ln" style="background:var(${s[2]})"></i>${s[0]}</span><b>${i?pct(C[j][i]):'—'}</b>${!i?'<span class="lab">2023/8 才有名單</span>':i<n-1?`<span class="lab">到 ${lab[i].slice(5).replace('-','/')}</span>`:''}</div>`;}).join('');
+  $('#w-tot').innerHTML=WS.map((s,j)=>{const i=endOf(C[j]);return `<div><span class="lab">${ln(s)}${s[0]}</span><b>${i?pct(C[j][i]):'—'}</b>${!i?'<span class="lab">2023/8 才有名單</span>':i<n-1?`<span class="lab">到 ${lab[i].slice(5).replace('-','/')}</span>`:''}</div>`;}).join('');
   const all=C.flat().filter(v=>v!=null),mx=Math.max(...all),mn=Math.min(...all),pad=(mx-mn)*.06||1;
   const f=frame($('#w-ch'),270,8,52),y=yAxis(f,mn-pad,mx+pad,5,v=>v+'%'),x=i=>f.x0+4+i*(f.x1-f.x0-8)/Math.max(1,n-1);
   el('line',{x1:f.x0,x2:f.x1,y1:y(0),y2:y(0),stroke:cssv('--ink3'),'stroke-width':1},f.svg);
+  rows.forEach((r,i)=>{if(red(r))el('rect',{x:x(i),width:x(i+1)-x(i),y:f.y0,height:f.y1-f.y0,fill:cssv('--up'),opacity:.13},f.svg);});
   const yrs=n>14;lab.forEach((d,i)=>{const show=yrs?(i&&d.slice(0,4)!==lab[i-1].slice(0,4)):(i%3===0);if(!show||x(i)>f.x1-14)return;
     const t=el('text',{x:x(i),y:f.h-5,'font-size':11,fill:cssv('--ink3'),'text-anchor':i?'middle':'start'},f.svg);t.textContent=yrs?d.slice(0,4):d.slice(2,7).replace('-','/');
     if(yrs)el('line',{x1:x(i),x2:x(i),y1:f.y0,y2:f.y1,stroke:cssv('--grid'),'stroke-width':1},f.svg);});
-  [1,2,0].forEach(j=>{const col=cssv(WS[j][2]),i=endOf(C[j]);if(!i)return;path(C[j].map((v,k)=>[x(k),v==null?null:y(v)]),col,2,null,f.svg);
+  [2,3,0,1].forEach(j=>{const col=cssv(WS[j][2]),i=endOf(C[j]);if(!i)return;path(C[j].map((v,k)=>[x(k),v==null?null:y(v)]),col,2,WS[j][3]||null,f.svg);
     el('circle',{cx:x(i),cy:y(C[j][i]),r:4,fill:col,stroke:cssv('--card'),'stroke-width':2},f.svg);});
   f.svg.setAttribute('role','img');f.svg.setAttribute('aria-label','累積報酬折線圖：'+WS.map((s,j)=>s[0]+' '+pct(C[j][endOf(C[j])])).join('，'));
-  hover(f,n,x,i=>`<b>${lab[i]}</b><br>`+WS.map((s,j)=>`<i class="ln" style="background:var(${s[2]})"></i>${s[0]} 累積 ${pct(C[j][i])}${i&&rows[i-1][s[1]]!=null?`（當月 ${rows[i-1][s[1]]>0?'+':''}${rows[i-1][s[1]].toFixed(1)}%）`:''}`).join('<br>'));
+  hover(f,n,x,i=>`<b>${lab[i]}</b>${i&&red(rows[i-1])?' 紅燈月':''}<br>`+WS.map((s,j)=>{const q=i?mv(rows[i-1],s[1]):null;return `${ln(s)}${s[0]} ${pct(C[j][i])}${q==null?'':s[1]==='x'&&red(rows[i-1])?'（沒買）':`（當月 ${q>0?'+':''}${q.toFixed(1)}%）`}`;}).join('<br>'));
   const A=WIN.rec.rows.filter(r=>r.b),tot=(q,k)=>{const c=cumul(q,k);return c[c.length-1];};
   const line=(t,q)=>`<tr><td>${t}</td>${WS.map(s=>`<td>${pct(tot(q,s[1]))}</td>`).join('')}</tr>`;
   const G=[];A.forEach(r=>{const y=r.k.slice(0,4),t=r.o==null&&!r.open?'0':'1',g=y==='2023'?y+t:y;let q=G.find(x=>x[0]===g);if(!q)G.push(q=[g,[]]);q[1].push(r);});
-  $('#w-yr').innerHTML=`<tr><th>買進年份</th>${WS.map(s=>`<th>${s[0]}</th>`).join('')}</tr>`+G.map(([g,q])=>{const m0=+q[0].k.slice(5,7),m1=+q[q.length-1].k.slice(5,7);return line(g.slice(0,4)+(m0>1||m1<12?`（${m0}–${m1} 月）`:''),q);}).join('')+line('<b>2023/8 起合計</b>',A.filter(r=>r.k>='2023-08'))+line('<b>2022 起合計</b>',A);
+  $('#w-yr').innerHTML=`<tr><th>買進年份</th><th>照買</th><th>紅燈不買</th><th>大盤</th><th>隱者</th></tr>`+G.map(([g,q])=>{const m0=+q[0].k.slice(5,7),m1=+q[q.length-1].k.slice(5,7);return line(g.slice(0,4)+(m0>1||m1<12?`（${m0}–${m1} 月）`:''),q);}).join('')+line('<b>2023/8 起合計</b>',A.filter(r=>r.k>='2023-08'))+line('<b>2022 起合計</b>',A);
 }
 $('#w-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.wy=b.dataset.v;save();renderPerf();};
 $('#v-win').onclick=e=>{const b=e.target.closest('[data-c]');if(b)pick(b.dataset.c,'pe');};
