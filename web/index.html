@@ -13,7 +13,7 @@
   --z0:#2e6b5e; --z1:#0a6e9e; --z2:#7f8a52; --z3:#8a6f40; --z4:#8a3946;
   --z0i:#fff; --z1i:#fff; --z2i:#fff; --z3i:#fff; --z4i:#fff;
   --ma5:#ffb03a; --ma10:#35b6f2; --ma20:#c58bff; --bb:#9db4cc; --bbfill:rgba(157,180,204,.09);
-  --k:#35b6f2; --d:#ffb03a; --pe:#ffffff; --e1:#0fb0e6; --e2:#ffb03a;
+  --s1:#3987e5; --s2:#c98500; --s3:#d55181; --k:#35b6f2; --d:#ffb03a; --pe:#ffffff; --e1:#0fb0e6; --e2:#ffb03a;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);
@@ -58,6 +58,7 @@ h2 small{font-weight:400;color:var(--ink2);font-size:12px;margin-left:4px}
 .chart svg{display:block;width:100%;overflow:visible}
 .tip{position:absolute;pointer-events:none;background:#04101d;border:1px solid var(--line);color:var(--ink);font-size:12px;line-height:1.45;
   padding:6px 8px;border-radius:7px;white-space:nowrap;opacity:0;transition:opacity .08s;z-index:3}
+i.ln{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--ink2);margin:2px 0 6px}
 .legend i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
 .legend i.box{height:10px;width:10px;border-radius:2px}
@@ -208,15 +209,24 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
   <section id="v-win" class="hide">
     <div class="card"><h2>最新 Top 5<small id="w-now-s"></small></h2><div id="w-now"></div>
       <p class="note">右側是總分（0–100）。點股票可看個股。</p></div>
-    <div class="card"><h2>近期每日 Top 5</h2><div class="scroll"><table class="tbl" id="w-day"></table></div></div>
+    <div class="card"><h2>累積報酬比較<small id="w-ch-s"></small></h2>
+      <div class="seg" id="w-seg" role="group" aria-label="期間"><button data-v="">全部</button><button data-v="2024">2024 起</button><button data-v="2025">2025 起</button><button data-v="2026">2026 起</button></div>
+      <div class="kv" id="w-tot"></div>
+      <div class="chart" id="w-ch" style="margin-top:10px"></div>
+      <p class="note">每月 16 日選股，下一個交易日收盤買進，持有到下次換股，逐月連乘。我們與股市隱者已扣手續費和稅（每月約 0.585%），大盤含股息、未扣費。點圖可看每個月的數字。</p>
+      <div class="scroll"><table class="tbl" id="w-yr"></table></div>
+      <p class="note">年份依買進月份計算。股市隱者 2023 年 8 月以前沒有名單；2025 年 5 月只查到 3 檔，用 3 檔平均。</p></div>
     <div class="card"><h2>這個月要持有的 5 檔<small id="w-cur-s"></small></h2><div class="scroll"><table class="tbl" id="w-cur"></table></div></div>
-    <div class="card"><h2>過去每月 16 日選股的報酬<small>五檔等金額，未計手續費與稅</small></h2><div id="w-hist"></div></div>
-    <div class="card"><details><summary>跟股市隱者公開名單的差異</summary><p class="note">官方每月 16 日的 5 檔，在我們的排名是第幾名。數字越小越接近。</p><div id="w-chk"></div></details></div>
-    <div class="card note"><h2>選股條件</h2>
-      <p>依股市隱者公開說明<b>自行重建</b>，不是官方公式。官方只公開：總分由基本面、技術面、籌碼面組成，基本面比重最高；基本面看未來營收、淨利成長動能與市場預估上修；每月 16 日收盤後選股，持有到下個月 16 日，等金額買進。</p>
-      <p id="w-wt"></p>
-      <p><b>候選股</b>：20 日平均成交金額 1 億元以上。資料不足的指標給 40 分。</p>
-      <p><b>看過去報酬要打折</b>：權重是用 2025 年 1 月到最近的官方名單推算的，同一段期間的歷史報酬會偏樂觀。這不是投資建議。</p></div>
+    <div class="card"><h2>近期每日 Top 5</h2><div class="scroll"><table class="tbl" id="w-day"></table></div></div>
+    <div class="card"><details><summary>每個月我們選的 5 檔與報酬</summary><p class="note">單月報酬，未扣費用。</p><div id="w-hist"></div></details></div>
+    <div class="card"><details><summary>跟股市隱者公開名單的差異</summary><p class="note">官方每月 16 日的 5 檔，在我們的排名是第幾名。只用來對照，沒有用來選股。</p><div id="w-chk"></div></details></div>
+    <div class="card note"><h2>選股規則</h2>
+      <p><b>這是自家選股，不是股市隱者的名單。</b>規則在 2026 年 12 月 30 日鎖定，不看官方名單，也不因為績效好壞更改。</p>
+      <p><b>候選股</b>：上市櫃股票，20 日平均成交金額 1 億元以上。每個指標換成當天候選股中的百分位（0–100 分），資料不足給 40 分。</p>
+      <p><b>基本面 60%</b>（8 項均分）：單月、近 3 月、近 12 月營收年增，營收月增，營收加速，EPS 半年變化，預估明年 EPS 成長，預估 EPS 上修。</p>
+      <p><b>技術面 25%</b>（9 項均分）：1、5、20、60 日漲幅，距月線、季線、120 日高點，量比，成交金額。</p>
+      <p><b>籌碼面 15%</b>（6 項均分）：外資、投信各 1、5、20 日買賣超。</p>
+      <p><b>看過去報酬要打折</b>：2026 年 12 月以前是用歷史資料回推，不是真的買過，而且規則是看過幾種做法的歷史成績後才選定的。獲利集中在少數大漲股，也假設漲停時買得到。2027 年 1 月起，名單會在換股日先記錄再看結果。這不是投資建議。</p></div>
   </section>
 
   <!-- ALL -->
@@ -506,18 +516,41 @@ async function renderWin(){
   $('#w-now-s').textContent=`${WIN.asof}・${WIN.n} 檔候選`;
   $('#w-now').innerHTML=WIN.now.slice(0,5).map((x,i)=>`<button class="wr" data-c="${x[0]}"><span class="rk">${i+1}</span><span>${nm(x[0])}<br><span class="lab">基本 ${x[2]}・技術 ${x[3]}・籌碼 ${x[4]}</span></span><span class="sc">${x[1]}</span></button>`).join('')
     +`<details><summary>第 6–20 名</summary>${WIN.now.slice(5).map((x,i)=>`<button class="wr" data-c="${x[0]}"><span class="rk">${i+6}</span><span>${nm(x[0])}</span><span class="sc">${x[1]}</span></button>`).join('')}</details>`;
-  if(WIN.w){const w=WIN.w,g=WIN.g;$('#w-wt').innerHTML=`<b>我們採用的權重</b>：用 ${w.months} 個月的官方名單反推，得到基本面 ${g.f}%、技術面 ${g.t}%、籌碼面 ${g.c}%。這跟官方「基本面比重最高」的說法不同，表示還沒有完全還原。主要指標：${Object.entries(w.w).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>`${({外資1:'外資當日買賣超',外資5:'外資 5 日買賣超',外資20:'外資 20 日買賣超',投信1:'投信當日買賣超',投信20:'投信 20 日買賣超','60日漲':'60 日漲幅','20日漲':'20 日漲幅',距高點:'距 120 日高點',成交額:'成交金額'})[x[0]]||x[0]} ${Math.round(x[1]*100)}%`).join('、')}。</p><p><b>準確度</b>：每次留一個月不看，再拿來檢驗。${w.n} 檔可比對的官方選股中，${w.top5} 檔排進我們的前 5，${w.top20} 檔排進前 20。`;}
   $('#w-day').innerHTML=(WIN.days||[]).map(x=>`<tr><td>${x[0].slice(5).replace('-','/')}</td>${x[1].map(c=>`<td data-c="${c}" style="text-align:left">${D.names[c]||c}</td>`).join('')}</tr>`).join('');
-  const cur=WIN.hist.find(h=>h.open);
-  if(cur){const n=new Date(cur.d+'T00:00');n.setMonth(n.getMonth()+1,16);
-    $('#w-cur-s').textContent=`${cur.d} 選出，下次換股 ${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-16（休市順延）`;
-    $('#w-cur').innerHTML='<tr><th>股票</th><th>買進價</th><th>最新價</th><th>報酬</th></tr>'+cur.p.map(x=>`<tr data-c="${x[0]}"><td>${nm(x[0])}</td><td>${fp(x[5])}</td><td>${fp(x[6])}</td><td>${pc((x[6]/x[5]-1)*100)}</td></tr>`).join('')
-      +`<tr><td><b>五檔平均</b></td><td></td><td></td><td><b>${pc(cur.r)}</b></td></tr><tr><td>同期候選股中位數</td><td></td><td></td><td>${pc(cur.m)}</td></tr>`;}
-  else $('#w-cur').innerHTML='<tr><td>資料不足</td></tr>';
-  const old=WIN.hist.filter(h=>!h.open);
-  $('#w-hist').innerHTML=old.map(h=>`<div class="hr"><div><b>${h.d} → ${h.e}</b><span>Top 5 ${pc(h.r)}　全體中位數 ${pc(h.m)}</span></div><div class="lab">${h.p.map(x=>`${D.names[x[0]]||x[0]} ${pc((x[6]/x[5]-1)*100,0)}`).join('、')}</div></div>`).join('')||'<p class="note">尚無完整月份。</p>';
-  $('#w-chk').innerHTML=WIN.check.slice().reverse().map(c=>`<div class="hr"><div><b>${c.d} 官方 Top 5</b><span>共 ${c.n} 檔候選</span></div><div class="lab">${c.pos.map(x=>`${D.names[x[0]]||x[0]}：${x[1]?'我們排第 '+x[1]:'未列入候選'}`).join('、')}</div></div>`).join('')||'<p class="note">尚無可比對月份。</p>';
+  const R=WIN.rec.rows,cur=R[R.length-1],md=d=>d.slice(5).replace('-','/');
+  const nx=new Date(cur.k+'T00:00');nx.setMonth(nx.getMonth()+1,16);
+  $('#w-cur-s').textContent=`${cur.k} 選出，下次換股 ${nx.getFullYear()}-${String(nx.getMonth()+1).padStart(2,'0')}-16（休市順延）`;
+  $('#w-cur').innerHTML=cur.b?`<tr><th>股票</th><th>${md(cur.b)} 買進價</th><th>${md(cur.e)} 收盤</th><th>報酬</th></tr>`+cur.p.map(x=>`<tr data-c="${x[0]}"><td>${nm(x[0])}</td><td>${fp(x[3])}</td><td>${fp(x[4])}</td><td>${pc(x[2])}</td></tr>`).join('')
+      +`<tr><td><b>五檔平均</b></td><td></td><td></td><td><b>${pc(cur.u)}</b></td></tr><tr><td>同期大盤</td><td></td><td></td><td>${pc(cur.m)}</td></tr>`
+    :'<tr><th>股票</th><th>狀態</th></tr>'+cur.p.map(x=>`<tr data-c="${x[0]}"><td>${nm(x[0])}</td><td>下一個交易日收盤買進</td></tr>`).join('');
+  renderPerf();
+  $('#w-hist').innerHTML=R.filter(r=>r.b).slice().reverse().map(r=>`<div class="hr"><div><b>${r.k.slice(0,7).replace('-','/')}${r.open?'（持有中）':''}</b><span>我們 ${pc(r.u)}　大盤 ${pc(r.m)}　隱者 ${r.o==null?'—':pc(r.o)}</span></div><div class="lab">${r.p.map(x=>`${x[1]} ${pc(x[2],0)}`).join('、')}</div></div>`).join('');
+  $('#w-chk').innerHTML=WIN.rec.chk.slice().reverse().map(c=>`<div class="hr"><div><b>${c.d} 官方 Top 5</b><span>共 ${c.n} 檔候選</span></div><div class="lab">${c.pos.map(x=>`${D.names[x[0]]||x[0]}：${x[1]?'我們排第 '+x[1]:'未列入候選'}`).join('、')}</div></div>`).join('')||'<p class="note">尚無可比對月份。</p>';
 }
+const WS=[['我們','u','--s1'],['大盤','m','--s2'],['股市隱者','o','--s3']];
+function cumul(rows,k){let v=1,ok=true;return rows.map(r=>{if(r[k]==null)ok=false;if(!ok)return null;v*=1+(r[k]-(k==='m'?0:WIN.rec.fee))/100;return (v-1)*100;});}
+function renderPerf(){
+  const rows=WIN.rec.rows.filter(r=>r.b&&r.k>=(st.wy||'')),pct=v=>v==null?'—':(v>0?'+':'')+Math.round(v)+'%',C=WS.map(s=>[0,...cumul(rows,s[1])]);
+  const lab=[rows[0].b,...rows.map(r=>r.e)],n=lab.length;
+  document.querySelectorAll('#w-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===(st.wy||'')));
+  $('#w-ch-s').textContent=`${lab[0]} → ${lab[n-1]}`;
+  const endOf=c=>{let i=n-1;while(i>0&&c[i]==null)i--;return i;};
+  $('#w-tot').innerHTML=WS.map((s,j)=>{const i=endOf(C[j]);return `<div><span class="lab"><i class="ln" style="background:var(${s[2]})"></i>${s[0]}</span><b>${pct(C[j][i])}</b>${i<n-1?`<span class="lab">到 ${lab[i].slice(5).replace('-','/')}</span>`:''}</div>`;}).join('');
+  const all=C.flat().filter(v=>v!=null),mx=Math.max(...all),mn=Math.min(...all),pad=(mx-mn)*.06||1;
+  const f=frame($('#w-ch'),270,8,52),y=yAxis(f,mn-pad,mx+pad,5,v=>v+'%'),x=i=>f.x0+4+i*(f.x1-f.x0-8)/Math.max(1,n-1);
+  el('line',{x1:f.x0,x2:f.x1,y1:y(0),y2:y(0),stroke:cssv('--ink3'),'stroke-width':1},f.svg);
+  const yrs=n>14;lab.forEach((d,i)=>{const show=yrs?(i&&d.slice(0,4)!==lab[i-1].slice(0,4)):(i%3===0);if(!show||x(i)>f.x1-14)return;
+    const t=el('text',{x:x(i),y:f.h-5,'font-size':11,fill:cssv('--ink3'),'text-anchor':i?'middle':'start'},f.svg);t.textContent=yrs?d.slice(0,4):d.slice(2,7).replace('-','/');
+    if(yrs)el('line',{x1:x(i),x2:x(i),y1:f.y0,y2:f.y1,stroke:cssv('--grid'),'stroke-width':1},f.svg);});
+  [1,2,0].forEach(j=>{const col=cssv(WS[j][2]),i=endOf(C[j]);path(C[j].map((v,k)=>[x(k),v==null?null:y(v)]),col,2,null,f.svg);
+    el('circle',{cx:x(i),cy:y(C[j][i]),r:4,fill:col,stroke:cssv('--card'),'stroke-width':2},f.svg);});
+  f.svg.setAttribute('role','img');f.svg.setAttribute('aria-label','累積報酬折線圖：'+WS.map((s,j)=>s[0]+' '+pct(C[j][endOf(C[j])])).join('，'));
+  hover(f,n,x,i=>`<b>${lab[i]}</b><br>`+WS.map((s,j)=>`<i class="ln" style="background:var(${s[2]})"></i>${s[0]} 累積 ${pct(C[j][i])}${i&&rows[i-1][s[1]]!=null?`（當月 ${rows[i-1][s[1]]>0?'+':''}${rows[i-1][s[1]].toFixed(1)}%）`:''}`).join('<br>'));
+  const A=WIN.rec.rows.filter(r=>r.b),Y=[...new Set(A.map(r=>r.k.slice(0,4)))],tot=(q,k)=>{const c=cumul(q,k);return c[c.length-1];};
+  const line=(t,q)=>`<tr><td>${t}</td>${WS.map(s=>`<td>${pct(tot(q,s[1]))}</td>`).join('')}</tr>`;
+  $('#w-yr').innerHTML=`<tr><th>買進年份</th>${WS.map(s=>`<th>${s[0]}</th>`).join('')}</tr>`+Y.map(v=>{const q=A.filter(r=>r.k.startsWith(v)),m0=+q[0].k.slice(5,7),m1=+q[q.length-1].k.slice(5,7);return line(v+(m0>1||(m1<12)?`（${m0}–${m1} 月）`:''),q);}).join('')+line('<b>全部</b>',A);
+}
+$('#w-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.wy=b.dataset.v;save();renderPerf();};
 $('#v-win').onclick=e=>{const b=e.target.closest('[data-c]');if(b)pick(b.dataset.c,'pe');};
 
 /* ---------- ALL view ---------- */
@@ -549,7 +582,7 @@ async function render(){
   document.querySelectorAll('#tabs button').forEach(t=>t.classList.toggle('on',t.dataset.t===st.tab));
   $('#stk').classList.toggle('hide',!stock);$('#mkt').classList.toggle('hide',stock);$('#notes').classList.toggle('hide',st.tab==='win');
   if(!stock){$('#mkt-t').textContent=st.tab==='win'?'贏勢股':'全市場';
-    $('#mkt-s').textContent=st.tab==='win'?'每天收盤後從全市場選出 Top 5；實際買進只看每月 16 日的名單。這是依公開說明重建的試驗版，不是股市隱者的官方名單。':`全部上市櫃股票，依本益比位階由便宜到昂貴篩選。資料日期 ${D.asof}`;}
+    $('#mkt-s').textContent=st.tab==='win'?'每天收盤後從全市場選出 Top 5；實際買進只看每月 16 日的名單。這是固定規則的自家選股，不是股市隱者的官方名單。':`全部上市櫃股票，依本益比位階由便宜到昂貴篩選。資料日期 ${D.asof}`;}
   ['pe','k','win','all'].forEach(t=>$('#v-'+t).classList.toggle('hide',t!==st.tab));
   document.querySelectorAll('#s-year button,#s-ay button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.year));
   document.querySelectorAll('#s-win button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.win));

@@ -2,8 +2,9 @@
 """贏勢股（依股市隱者公開說明自行重建，非官方公式）→ web/winners.json
 
 總分 ＝ 24 個指標的加權平均，各指標先換成當天全體候選股的百分位（0–100），缺值給 40。
-權重由 tools/fit.py 用官方每月 16 日名單擬合，存在 winner_weights.json；不是官方公式。
-候選：20 日平均成交金額 ≥ 1 億元。每月 16 日（遇休市順延）收盤選股，持有到下次換股日收盤，等權重。
+權重固定：基本面 60%（8 項均分）、技術面 25%（9 項）、籌碼面 15%（6 項），存在 winner_weights.json；不看官方名單、不因績效更改。
+每月名單與報酬的正式紀錄由 tools/record.py 寫入 winner_record.json。
+候選：20 日平均成交金額 ≥ 1 億元。每月 16 日（遇休市順延）收盤後選股，下一個交易日收盤買進，等權重。
 只使用選股當天已公布的資料：月營收以次月 10 日後才算已公布。
 """
 import bisect, json, statistics as st
@@ -27,6 +28,8 @@ class Data:
                 for c, p in v.items():
                     if c in Q.get(d, {}): s.eps.setdefault(c, []).append((d, Q[d][c][4] / p))
         s.rev = {f.stem: json.loads(f.read_text()) for f in (ROOT / 'cache' / 'revenue').glob('*.json')}
+        for t in (s.px, s.eps):                            # 上櫃轉上市的股票兩邊都有資料，要依日期接起來
+            for v in t.values(): v.sort()
         s.rep = load_reports()
 
 def back(ym, n):
@@ -94,7 +97,7 @@ def table(D, d):
 G = {'f': [0, 1, 2, 3, 4, 11, 12, 13, 23], 't': [5, 6, 7, 8, 14, 15, 16, 17, 22], 'c': [9, 10, 18, 19, 20, 21]}
 
 def weights():
-    """tools/fit.py --save 產生；合計為 1。"""
+    """固定 60/25/15；合計為 1。"""
     x = json.loads((ROOT / 'winner_weights.json').read_text(encoding='utf-8'))['w']
     return [x.get(n, 0) for n in N]
 
@@ -116,34 +119,11 @@ def price(D, c, d):
 
 def main():
     D = Data(); days = D.days['twse']; last = days[-1]
-    cont = [d for i, d in enumerate(days) if i + 1 == len(days) or int(days[i+1][:4])*372+int(days[i+1][4:6])*31+int(days[i+1][6:]) - (int(d[:4])*372+int(d[4:6])*31+int(d[6:])) < 14]
-    start = cont[60] if len(cont) > 60 else last
     iso = lambda d: f'{d[:4]}-{d[4:6]}-{d[6:]}'
-    reb = [d for d in rebalance_days(days) if d >= start]
-    top = lambda R, n: [[c, round(s), round(f), round(t), round(k)] for s, c, f, t, k in R[:n]]
-    hist, ranks = [], {}
-    for i, d in enumerate(reb):
-        R = ranks[d] = rank(D, d)
-        if len(R) < 100: continue
-        end = reb[i + 1] if i + 1 < len(reb) else last
-        t5 = [[*x, price(D, x[0], d), price(D, x[0], end)] for x in top(R, 5)]
-        ret = [x[6] / x[5] - 1 for x in t5]
-        uni = st.median(price(D, r[1], end) / price(D, r[1], d) - 1 for r in R)
-        hist.append({'d': iso(d), 'e': iso(end), 'open': end == last and i + 1 == len(reb), 'p': t5, 'r': round(st.mean(ret) * 100, 1), 'm': round(uni * 100, 1), 'n': len(R)})
     now = rank(D, last)
-    daily = [[iso(d), [x[1] for x in rank(D, d)[:5]]] for d in cont[-10:] if d >= start][::-1]
-    chk = []
-    for d, L in json.loads((ROOT / 'official_top5.json').read_text()).items():
-        k = d.replace('-', '')
-        if k not in ranks and k >= start and k in days: ranks[k] = rank(D, k)
-        if k in ranks and ranks[k]:
-            pos = {r[1]: j + 1 for j, r in enumerate(ranks[k])}
-            chk.append({'d': d, 'n': len(pos), 'pos': [[c, pos.get(c)] for c in L]})
-    ww = json.loads((ROOT / 'winner_weights.json').read_text(encoding='utf-8'))
-    out = {'w': ww, 'g': {k: round(100 * sum(weights()[j] for j in v)) for k, v in G.items()}, 'asof': iso(last), 'now': top(now, 20), 'n': len(now), 'days': daily, 'hist': hist[::-1], 'check': chk}
+    daily = [[iso(d), [x[1] for x in rank(D, d)[:5]]] for d in days[-10:]][::-1]
+    out = {'asof': iso(last), 'now': [[c, round(s), round(f), round(t), round(k)] for s, c, f, t, k in now[:20]], 'n': len(now), 'days': daily,
+           'rec': json.loads((ROOT / 'winner_record.json').read_text(encoding='utf-8'))}
     (ROOT / 'web' / 'winners.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    nm = lambda c: f'{D.name.get(c, "")}{c}'
-    print('今日', iso(last), out['n'], [(nm(x[0]), x[1:]) for x in out['now'][:5]])
-    for h in hist: print(h['d'], '→', h['e'], f"Top5 {h['r']:+}% 候選股中位數 {h['m']:+}%", [nm(x[0]) for x in h['p']], h['n'])
-    for c in chk: print('官方', c['d'], [(nm(a), b) for a, b in c['pos']], '/', c['n'])
+    print('今日', out['asof'], out['n'], [(D.name.get(x[0]), x[1:]) for x in out['now'][:5]])
 if __name__ == '__main__': main()
