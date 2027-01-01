@@ -96,7 +96,7 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
 .bf{font-size:14.5px;line-height:1.7}.bf .top{display:flex;justify-content:space-between;align-items:center;gap:8px}.bf .top h2{margin:0;font-size:17px}
 .bf .pill{font-size:14px;padding:4px 11px}.v0{background:#2f7d55;color:#fff}.v1{background:#5a6d82;color:#fff}.v2{background:#c23a3c;color:#fff}
 .tg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.tg span{background:var(--chip);border-radius:7px;padding:3px 9px;font-size:13px}
-.bf .sw{list-style:none;padding:0;margin:6px 0 12px}.sw li{padding:9px 0;border-top:1px solid var(--line)}.sw li div{display:flex;align-items:center;gap:8px}.sw em{font-style:normal;font-size:12px;font-weight:600;border-radius:5px;padding:0 7px;color:#fff}.sw .ok{background:#c23a3c}.sw .bad{background:#2f7d55}.sw .mid{background:#5a6d82}
+.bf .sw{list-style:none;padding:0;margin:6px 0 12px}.sw li{padding:9px 0;border-top:1px solid var(--line)}.sw li span{font-size:13.5px;color:var(--ink2);display:block}.sw li p{margin:3px 0 0;font-weight:600}.gb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.gb>div{background:var(--bg);border-radius:10px;padding:10px 12px}.gb ul{margin:4px 0 0;padding-left:17px}.gb .ok{color:var(--up)}.gb .bad{color:var(--down)}.sw li div{display:flex;align-items:center;gap:8px}.sw em{font-style:normal;font-size:12px;font-weight:600;border-radius:5px;padding:0 7px;color:#fff}.sw .ok{background:#c23a3c}.sw .bad{background:#2f7d55}.sw .mid{background:#5a6d82}
 .nx{background:var(--bg);border-radius:10px;padding:10px 12px;margin:8px 0}.nx p{margin:4px 0}.nx b{color:var(--ma5)}
 .bf .lv{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}.bf .lv th{text-align:left;font-size:15px;padding:4px 0}.bf .lv td{padding:7px 8px 7px 0;border-top:1px solid var(--line);vertical-align:top;line-height:1.45}.bf .lv td:first-child{white-space:nowrap;color:var(--ink2)}.bf .lv td:nth-child(2){white-space:nowrap}.bf .lv td span{font-size:12.5px}.bf .od{display:flex;gap:2px;border-radius:7px;overflow:hidden}.bf .od i{font-style:normal;font-size:12.5px;color:#fff;padding:5px 4px;text-align:center;white-space:nowrap;min-width:92px}.bf h3{font-size:15px;margin:12px 0 4px}.bf ul{margin:0 0 12px;padding-left:18px;font-size:14px}.bf li{margin:4px 0}
 .bf dl{margin:0;display:grid;grid-template-columns:68px 1fr;gap:7px 8px;font-size:14px}.bf dt{color:var(--ink2)}.bf dd{margin:0}
@@ -503,14 +503,17 @@ let BF={};
 async function renderBrief(code){
   const bk=code.slice(-2);if(!BF[bk]){try{BF[bk]=await get('b/'+bk+'.json');}catch(e){if(code===st.code)$('#brief').innerHTML='<p class="lab">總結載入失敗，請重新整理。</p>';return;}}
   if(code!==st.code)return;const b=BF[bk].b[code],q=$('#brief');
-  if(b&&!b.i){delete BF[bk];q.innerHTML='<p class="lab">網頁剛更新，請重新整理一次。</p>';return;}
+  if(b&&!b.good){delete BF[bk];q.innerHTML='<p class="lab">網頁剛更新，請重新整理一次。</p>';return;}
   const M={'1':['ok','加分'],'0':['mid','普通'],'-1':['bad','扣分']};
   q.innerHTML=!b?'<p class="lab">日 K 資料不足 61 天，暫時無法整理。</p>'
-    :`<div class="top"><h2>${esc(b.c)}</h2><span class="pill v${b.v}">${esc(b.t)}</span></div>
+    :`<div class="top"><h2>現在該怎麼做</h2><span class="pill v${b.v}">${esc(b.t)}</span></div>
       <div class="nx"><p><b>還沒買</b><br>${esc(b.n)}</p><p><b>已經持有</b><br>${esc(b.h)}</p></div>
-      <h3>為什麼</h3><ul class="sw">${b.i.map(x=>`<li><div><b>${esc(x[0])}</b><em class="${M[x[1]][0]}">${M[x[1]][1]}</em></div>${esc(x[2])}</li>`).join('')}</ul>
-      <h3>未來 10 個交易日，先到哪邊</h3><div class="od"><i style="flex:${b.p[1]};background:var(--up)">先漲到 ${b.p[0]}　${b.p[1]}%</i><i style="flex:${b.p[3]};background:var(--down)">先跌到 ${b.p[2]}　${b.p[3]}%</i></div>
-      <p class="lab" style="margin:6px 0 0">依歷史上類似位置統計，用來估風險。實際買進以每月贏勢股名單和大盤紅綠燈為主。</p>`;
+      <div class="gb">${[['好的地方',b.good,'ok'],['要小心',b.bad,'bad']].map(x=>`<div><b class="${x[2]}">${x[0]}</b><ul>${(x[1].length?x[1]:['目前沒有明顯的']).map(y=>`<li>${esc(y)}</li>`).join('')}</ul></div>`).join('')}</div>
+      <h3>上下價位</h3><table class="lv">${[...b.T.map((x,i)=>['up','目標 '+(i+1),x]).reverse(),...b.S.map((x,i)=>['down','支撐 '+(i+1),x])].map(r=>`<tr><td>${r[1]}</td><td class="${r[0]}"><b>${r[2][0]}</b><br><span>${r[2][1]}</span></td><td>${esc(r[2][2])}</td></tr>`).join('')}</table>
+      <div class="od"><i style="flex:${b.o[0]};background:var(--up)">先到目標1　${b.o[0]}%</i><i style="flex:${b.o[1]};background:var(--down)">先到支撐1　${b.o[1]}%</i></div>
+      <p class="lab" style="margin:4px 0 10px">未來 10 個交易日，依歷史上類似位置統計；其餘 ${b.o[2]}% 兩邊都沒碰到。</p>
+      <h3>看到什麼，所以呢</h3><ul class="sw">${b.i.map(x=>`<li><div><b>${esc(x[0])}</b><em class="${M[x[1]][0]}">${M[x[1]][1]}</em></div>${x[2]?`<span>${esc(x[2])}</span>`:''}<p>→ ${esc(x[3])}</p></li>`).join('')}</ul>
+      <p class="lab" style="margin:6px 0 0">加分、扣分的方向用歷史資料回測過，但優勢都不大。實際買進以每月贏勢股名單和大盤紅綠燈為主。</p>`;
 }
 
 /* ---------- WIN view ---------- */

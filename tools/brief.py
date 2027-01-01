@@ -133,20 +133,19 @@ def main():
     T = {}
     for r in list(csv.reader((ROOT/'factset_target.csv').open(encoding='utf-8')))[1:]: T.setdefault(r[2], []).append((r[0], r[1], float(r[3])))
     for x in T.values(): x.sort()
-    R = load_reports(); out = {}; short = []; FA, X = {}, {}
+    R = load_reports(); out = {}; short = []; FA, X, KK = {}, {}, {}
     for f in sorted((WEB/'d').glob('*.json')):
         for c, x in json.loads(f.read_text(encoding='utf-8')).items():
             k = [r for r in x['k'] if r]; i = [r for r in x['i'] if r]
             if len(k) < 61 or not x['k'][-1]: short.append(c); continue
             out[c] = analyse(k, i, S[c], T.get(c, []), R.get(c, {}), meta['asof'])
-            FA[c] = SW.facts(k, i); X[c] = [r[3] if r else None for r in x['k']]
+            FA[c] = SW.facts(k, i); KK[c] = k; X[c] = [r[3] if r else None for r in x['k']]
     G = SW.groups(X, FA); mkt = st.mean(f['r5'] for f in FA.values() if f['liq']); light = None; top = {}
     try:
         J = json.loads((ROOT/'winner_record.json').read_text(encoding='utf-8')); light = J['light']['g']; r = J['rows'][-1]
         top = {x[0]: '?' if r.get('g') is None else 'g' if r['g'] >= 0 else 'r' for x in r['p']}
     except (OSError, KeyError, ValueError): pass
-    # 網頁只需要結論；其餘欄位（型態標籤、逐項文字）只留給研究用，不輸出
-    full, out = out, {c: SW.say(c, FA[c], FA, G, lambda d: S[d][1], mkt, light, top.get(c), *v['z'], fp) for c, v in out.items()}
+    full, out = out, {c: SW.say(c, FA[c], FA, G, lambda d: S[d][1], mkt, light, top.get(c), *v['z'], fp, v, KK[c]) for c, v in out.items()}
     B = WEB/'b'; B.mkdir(exist_ok=True)      # 依代號末兩碼分檔，手機只下載需要的那一份
     for q in range(100):
         (B/f'{q:02d}.json').write_text(json.dumps({'asof': meta['asof'], 'b': {c: v for c, v in out.items() if c[-2:] == f'{q:02d}'}}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
