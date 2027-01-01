@@ -26,7 +26,7 @@ def facts(k, inst):
     v5 = st.mean(V[-5:]); big = sum(r[0] + r[1] for r in inst[-5:]) / (v5 * 5) if len(inst) >= 5 and v5 else 0
     return {'p': p, 'm20': m20, 'm60': m60, 's': 2 if p > m20 and p > m60 and p >= hi * .95 else 0 if p < m20 and p < m60 else 1, 'far': p / m20 - 1,
             'dif': dif[-1], 'h': hist[-1], 'turn': next((i for i in range(1, 6) if (hist[-i] > 0) != (hist[-i-1] > 0)), None),
-            'ud': up / max(dn, 1), 'v': v5 / (st.mean(V[-60:]) or 1), 'chip': big, 'r5': p / C[-6] - 1, 'r20': p / C[-21] - 1,
+            'ud': up / max(dn, 1), 'v': v5 / (st.mean(V[-60:]) or 1), 'chip': big, 'ft': [sum(r[j] for r in inst[-5:]) / (v5 * 5) if len(inst) >= 5 and v5 else 0 for j in (0, 1)], 'r5': p / C[-6] - 1, 'r20': p / C[-21] - 1,
             'liq': st.mean(a * b for a, b in zip(C[-20:], V[-20:])) * 1000 >= 2e7}
 
 def groups(X, F):
@@ -64,9 +64,7 @@ TAGS = [
     ('爆量不漲', 0, '量很大但漲不動，買賣兩邊在對決。站上今天高點 {high} 偏多，跌破今天低點 {low} 就是有人在出貨。', '爆量卻漲不動'),
     ('低檔量縮', -1, '賣的人少了，但也沒有人要買。過去量縮在低檔的股票多半繼續落後，要等放量上漲才有意義。', '低檔沒有人買'),
     ('高檔量縮', 1, '股價在高檔，急著賣的人不多，比較像休息。', '高檔量縮，賣壓不大'),
-    ('底部墊高', 0, '低點一個比一個高，賣壓在減輕。但過去光靠這點沒有比較會漲，要等突破前高 {h20}。', '低點在墊高'),
-    ('低檔KD黃金交叉', 0, '很多人當成買點，但過去結果沒有比較好，不要只因為這個就買。', None),
-    ('高檔KD死亡交叉', 0, '不用因為這個就賣。過去出現後，反而常常還比一般股票強。', None)]
+    ('底部墊高', 0, '低點一個比一個高，賣壓在減輕。但過去光靠這點沒有比較會漲，要等突破前高 {h20}。', '低點在墊高')]
 
 hot_lag = lambda s, r, ex: s < 2 and r >= .7 and ex >= .02
 
@@ -84,14 +82,21 @@ def say(c, f, F, G, name, mkt, light, top5, lv, rev, cheap, fp, v, k):
     for nm, sc, so, short in TAGS:
         if nm in tags: add(nm, sc, '', so.format(**val), short); short and not sc and good.append(short) if nm in ('破底翻', '底部墊高') else None
     # 走勢
-    tech = D['技術面'].replace('（0% 是最低點）', '') + f"MACD 在零軸{'上' if macd else '下'}，{'紅' if f['h'] > 0 else '綠'}柱。{D['KD']}"
+    tech = D['技術面'].replace('（0% 是最低點）', '') 
     so = ('中期偏多，這是幾項裡最有參考價值的。' + (f'但比月線高 {far*100:.0f}%，現在買容易追在高點。' if far > .15 else '') if s == 2 else
-          '還在弱勢，' + ('MACD 翻紅只代表跌得變慢，不是反轉。' if not macd and f['h'] > 0 else '跌多不等於便宜。') if s == 0 else
+          '還在弱勢，' + '跌多不等於便宜。' if s == 0 else
           f"還沒選邊。{'月線' if p < f['m20'] else '季線' if p < f['m60'] else '60 天高點'}是下一關。")
     add('走勢', {2: 1, 0: -1, 1: 0}[s], tech, so, {2: '站上月線和季線', 0: '月線、季線都跌破'}.get(s))
     if s == 1:
         for nm, m in (('月線', f['m20']), ('季線', f['m60'])): (good if p > m else bad).append(f'{"守在" if p > m else "還在"}{nm} {fp(m)} {"之上" if p > m else "之下"}')
     if s == 2 and far > .15: bad.append(f'比月線高 {far*100:.0f}%，漲太遠')
+    # MACD、KD 各自對應一張圖
+    see = f"DIF 在零軸{'上' if macd else '下'}，柱子是{'紅' if f['h'] > 0 else '綠'}的" + (f"，{f['turn'] - 1} 個交易日前翻{'紅' if f['h'] > 0 else '綠'}" if f['turn'] and f['turn'] > 1 else f"，今天剛翻{'紅' if f['h'] > 0 else '綠'}" if f['turn'] else '') + '。'
+    add('MACD', *((1, see, '中期偏多，短線動能也在。但單靠這點不用追。') if macd and f['h'] > 0 else (0, see, '中期還偏多，短線在休息。過去這不代表要賣。') if macd else
+                  (-1, see, '只是跌得變慢，還不是反轉。很多人這時候買，但過去結果反而偏弱。') if f['h'] > 0 else (-1, see, '中期偏空，短線也還在往下，不要搶先買。')))
+    kv = float(D['KD'].split('、')[0].replace('K', '').strip())
+    add('KD', 0, D['KD'], '很多人把低檔黃金交叉當成買點，但過去結果沒有比較好，不要只因為這個就買。' if '低檔KD黃金交叉' in tags else '高檔死亡交叉不用急著賣，過去出現後反而常常還比一般股票強。' if '高檔KD死亡交叉' in tags else
+        '短線漲得急。強勢股可以在 80 以上待很久，不用因為這個就賣，但也不要追。' if kv >= 80 else '短線跌得急。弱勢股可以一直待在 20 以下，不要因為這個就買。' if kv <= 20 else '在中間位置，沒有特別的意思。')
     # 量價
     see = D['成交量'] + f"近 20 天，上漲日的量是下跌日的 {min(f['ud'], 99):.1f} 倍。"
     if s == 0 and f['v'] > 1.3: add('量價', -1, see, '股價弱、量卻變大，還有人急著賣。過去這是很差的組合，不要接。', '弱勢又放量')
@@ -103,10 +108,12 @@ def say(c, f, F, G, name, mkt, light, top5, lv, rev, cheap, fp, v, k):
     ch = f['chip']; see = D['法人買賣'] + (f"合計約占近 5 天成交量 {abs(ch)*100:.0f}%。" if ch else '')
     if ch > .03: add('法人', 0 if s == 0 else 1, see, '法人在買，是加分。' if s else '法人在買，但弱勢股過去光靠這點沒有用，要等股價跟上。', '法人近 5 天偏買')
     elif ch < -.03: add('法人', -1, see, '法人在賣，股價比較難走遠。', '法人近 5 天偏賣')
+    elif min(f['ft']) < -.03 and max(f['ft']) > .03: add('法人', 0, see, f"{'外資在買、投信在賣' if f['ft'][0] > 0 else '投信在買、外資在賣'}，兩邊看法相反，力道互相抵消。等其中一邊停手再看。")
     else: add('法人', 0, see, '買賣不明顯，不影響判斷。')
     # 同業
+    m = []
     if c in G:
-        cat, P = G[c]; n = len(P); ab = sum(F[d]['p'] > F[d]['m20'] for d in P); r5 = st.mean(F[d]['r5'] for d in P); ex = r5 - mkt; r = ab / n
+        cat, P = G[c]; m = [[name(d), round(F[d]['r5'] * 100, 1), int(F[d]['p'] > F[d]['m20']), d] for d in P]; n = len(P); ab = sum(F[d]['p'] > F[d]['m20'] for d in P); r5 = st.mean(F[d]['r5'] for d in P); ex = r5 - mkt; r = ab / n
         see = f'{cat}：' + '、'.join(name(d) for d in P[:4]) + (f'等 {n} 檔' if n > 4 else '') + f"，{ab} 檔站上月線。近 5 天同業平均 {pc(r5)}，它 {pc(f['r5'])}。"
         best = [name(d) for d in sorted(P, key=lambda d: -F[d]['r20']) if F[d]['s'] == 2][:2]; bt = f'想買這個族群，先看更強的{"、".join(best)}。' if best else ''
         if r >= .7 and ex >= .02: add('同業', 1, see, '整個族群一起動，不是只有它。同族群買一檔就好。', '同業一起發動') if s == 2 else add('同業', 0, see, '族群在漲，它沒有走強。' + bt); s < 2 and bad.append('同業在漲，它沒跟上') if hot_lag(s, r, ex) else None
@@ -132,4 +139,4 @@ def say(c, f, F, G, name, mkt, light, top5, lv, rev, cheap, fp, v, k):
     else: t, col, nb, ho = '等方向', 1, (f'等收盤站上{gate} {fp(back)}（{pc(back/p-1)}）再買' if p < back else f'等突破前 60 天高點 {fp(max(H[-61:-1]))} 再買') + ('，大盤也要先站回半年線。' if red else '。'), f'可以續抱，先不加碼。{out}，下一個支撐在 {S2[0]}。'
     if top5 == 'g': t, col, ho = '贏勢股持有中', 2, '照規則抱到下個月換股日，再看新名單。'
     if not f['liq']: nb += '成交量很小，買賣價差會吃掉獲利。'
-    return {'t': t, 'v': col, 'good': good[:4], 'bad': bad[:4], 'n': nb, 'h': ho, 'i': I, 'T': g['T'], 'S': g['S'], 'o': g['o']}
+    return {'t': t, 'v': col, 'good': good[:4], 'bad': bad[:4], 'n': nb, 'h': ho, 'i': I, 'T': g['T'], 'S': g['S'], 'o': g['o'], 'm': m, 'mk': round(mkt * 100, 1)}
