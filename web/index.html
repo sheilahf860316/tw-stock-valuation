@@ -210,7 +210,6 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
     <div class="card"><h2>最新 Top 5<small id="w-now-s"></small></h2><div id="w-now"></div>
       <p class="note">右側是總分（0–100）。點股票可看個股。</p></div>
     <div class="card"><h2>大盤紅綠燈<small id="w-lt-s"></small></h2><div id="w-lt"></div></div>
-    <div class="card"><h2>今日量價突破<small id="w-bk-s"></small></h2><div id="w-bk"></div></div>
     <div class="card"><h2>累積報酬比較<small id="w-ch-s"></small></h2>
       <div class="seg" id="w-seg" role="group" aria-label="期間"><button data-v="2022">2022 起</button><button data-v="2023-08">2023/8 起</button><button data-v="2024">2024 起</button><button data-v="2025">2025 起</button><button data-v="2026">2026 起</button></div>
       <div class="kv" id="w-tot" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"></div>
@@ -500,35 +499,14 @@ let BF={};
 async function renderBrief(code){
   const bk=code.slice(-2);if(!BF[bk]){try{BF[bk]=await get('b/'+bk+'.json');}catch(e){BF[bk]={b:{}};}}
   if(code!==st.code)return;const b=BF[bk].b[code],q=$('#brief');
-  if(b&&!WIN){try{WIN=await get('winners.json');}catch(e){}if(code!==st.code)return;}
   q.innerHTML=!b?'<h2 style="margin:0">個股總結</h2><p class="lab">日 K 資料不足 61 天，暫時無法整理。</p>'
-    :basis(code,b.r)
-    +(b.g?`<h3>機率與目標價</h3><p class="lab" style="margin:0">回測時，這裡的機率和實際結果相差約 2 個百分點。用來估風險，不是買進理由。</p><table class="lv">${[...b.g.T.map((x,i)=>['up','目標 '+(i+1),x]).reverse(),...b.g.S.map((x,i)=>['down','支撐 '+(i+1),x])].map(r=>`<tr><td>${r[1]}</td><td class="${r[0]}"><b>${r[2][0]}</b><br><span>${r[2][1]}</span></td><td>${esc(r[2][2])}</td></tr>`).join('')}</table>`
-      +`<div class="od"><i style="flex:${b.g.o[0]};background:var(--up)">先到目標1　${b.g.o[0]}%</i><i style="flex:${b.g.o[1]};background:var(--down)">先到支撐1　${b.g.o[1]}%</i></div><p class="lab" style="margin:4px 0 10px">未來 10 個交易日，依歷史上類似位置統計；其餘 ${b.g.o[2]}% 兩邊都沒碰到。</p>`:'')
-    +`<h3>短線參考（不是買賣依據）</h3><p class="lab" style="margin:0">回測 2024–2026 年，照「可小量進場」買，最多放 20 天：41% 賺錢，平均每筆 −0.3%。</p>`
-    +`<div class="top" style="margin-top:8px"><span class="lab">${esc(b.w)}</span><span class="pill v${b.v}">${esc(b.t)}</span></div>`
+    :`<div class="top"><h2>個股總結</h2><span class="pill v${b.v}">${esc(b.t)}</span></div><div class="lab">${esc(b.w)}</div>`
     +(b.tags.length?`<div class="tg">${b.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:'')
+    +(b.g?`<table class="lv"><tr><th colspan="3">這一波可能到哪裡</th></tr>${[...b.g.T.map((x,i)=>['up','目標 '+(i+1),x]).reverse(),...b.g.S.map((x,i)=>['down','支撐 '+(i+1),x])].map(r=>`<tr><td>${r[1]}</td><td class="${r[0]}"><b>${r[2][0]}</b><br><span>${r[2][1]}</span></td><td>${esc(r[2][2])}</td></tr>`).join('')}</table>`
+      +`<div class="od"><i style="flex:${b.g.o[0]};background:var(--up)">先到目標1　${b.g.o[0]}%</i><i style="flex:${b.g.o[1]};background:var(--down)">先到支撐1　${b.g.o[1]}%</i></div><p class="lab" style="margin:4px 0 10px">未來 10 個交易日，依歷史上類似位置統計；其餘 ${b.g.o[2]}% 兩邊都沒碰到。</p>`:'')
     +`<div class="nx"><p><b>還沒買${b.g?'：'+esc(b.g.act):''}</b><br>${esc(b.n)}</p><p><b>已經持有</b><br>${esc(b.h)}</p></div>`
     +(b.g?`<h3>為什麼這樣判斷</h3><ul>${b.g.x.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')
-    +`<dl>${b.s.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl><p class="lab" style="margin:8px 0 0">KD 交叉和支撐位置單獨回測，結果沒有比隨便買好。</p>`;
-}
-/* 買賣依據：只放回測後留下來的兩套規則 */
-function basis(code,r){
-  if(!WIN||!r)return '<div class="top"><h2>買賣依據</h2></div><p class="lab">資料載入失敗，請重新整理。</p>';
-  const lt=WIN.rec.light,day=lt&&lt.g!=null?lt.g>=0:null,cur=WIN.rec.rows[WIN.rec.rows.length-1],inTop=cur.p.some(x=>x[0]===code),mG=cur.g==null?null:cur.g>=0,brk=r.all&&day===true;
-  const v=inTop&&mG?(cur.b?['v2','贏勢股：本月持有']:['v2','贏勢股：下個交易日收盤買']):brk?['v2','符合量價突破']:['v1','沒有買進依據'];
-  const li=(ok,t)=>`<li style="list-style:none">${ok==null?'－':ok?'✅':'❌'} ${t}</li>`,sg=x=>(x>0?'+':'')+x.toFixed(1)+'%';
-  return `<div class="top"><h2>買賣依據</h2><span class="pill ${v[0]}">${v[1]}</span></div>
-    <div class="nx"><p><b>1. 贏勢股（主要）</b><br>${inTop?`是 ${cur.k.slice(0,7).replace('-','/')} 選出的 5 檔之一。`:'不是這個月選出的 5 檔。'}${inTop?(mG===false?'選股日是 🔴 紅燈，這個月不買。':mG?'選股日是 🟢 綠燈，抱到下個月換股日。':'選股日燈號尚未算出。'):''}</p>
-    <p class="lab">回測 2022–2026 年綠燈月：每檔 49% 賺錢，每月 66% 賺錢。</p></div>
-    <div class="nx"><p><b>2. 量價突破（輔助）</b></p><ul style="padding-left:0;margin:4px 0">
-      ${li(day,day==null?'大盤燈號尚未算出':`大盤${day?'高於':'低於'} 120 日平均（${sg(lt.g)}，${lt.d.slice(5).replace('-','/')}）`)}
-      ${li(r.ok[0],r.ok[0]||r.first?`收盤${r.ok[0]?'':'還沒'}站上前 60 天最高價 ${r.h}`:`不是第一天突破（前 60 天最高價 ${r.h}）`)}
-      ${li(r.ok[1],`成交量是 20 日均量的 ${r.vr} 倍，需要 1.5 倍`)}
-      ${li(r.ok[2],r.chip==null?'法人資料不足':`外資加投信近 5 天${r.chip<0?'賣超':'買超'}占成交量 ${Math.abs(r.chip)}%，買超需要超過 3%`)}
-      ${r.liq?'':li(false,'成交金額太小，不列入')}</ul>
-    <p>${brk?`下個交易日開盤買。收盤跌破 <b>${r.x}</b>，隔天賣出；最多放 60 個交易日。賣出價每天更新。`:`如果之前照這套規則買了：收盤跌破 <b>${r.x}</b>，隔天賣出。`}</p>
-    <p class="lab">回測 2022/3–2026/12：40% 賺錢，賺時平均 +29%，賠時平均 −11%，每筆平均 +5.4%，和同期大盤差不多。獲利集中在少數大漲股，不能只挑一兩檔。</p></div>`;
+    +`<dl>${b.s.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl><p class="lab" style="margin:8px 0 0">價位與機率由歷史量價統計算出，不保證發生。回測 2024–2026 年，只照「可小量進場」買，10 天內碰到目標或支撐就賣，扣成本後平均每筆約虧 0.2%～0.3%。所以請用它管理進出場，不要單靠它決定買哪一檔。</p>`;
 }
 
 /* ---------- WIN view ---------- */
@@ -536,7 +514,6 @@ let WIN;
 async function renderWin(){
   if(!WIN){try{WIN=await get('winners.json');}catch(e){$('#w-now').textContent='贏勢股資料載入失敗，請重新整理。';return;}}
   const nm=c=>`<b>${D.names[c]||''}</b> <span class="lab">${c}</span>`,pc=(v,d=1)=>`<span class="${cls(v)}">${v>0?'+':''}${v.toFixed(d)}%</span>`;
-  renderBreak();
   $('#w-now-s').textContent=`${WIN.asof}・${WIN.n} 檔候選`;
   $('#w-now').innerHTML=WIN.now.slice(0,5).map((x,i)=>`<button class="wr" data-c="${x[0]}"><span class="rk">${i+1}</span><span>${nm(x[0])}<br><span class="lab">基本 ${x[2]}・技術 ${x[3]}・籌碼 ${x[4]}</span></span><span class="sc">${x[1]}</span></button>`).join('')
     +`<details><summary>第 6–20 名</summary>${WIN.now.slice(5).map((x,i)=>`<button class="wr" data-c="${x[0]}"><span class="rk">${i+6}</span><span>${nm(x[0])}</span><span class="sc">${x[1]}</span></button>`).join('')}</details>`;
@@ -558,13 +535,6 @@ async function renderWin(){
 const WS=[['我們・每月照買','u','--s1'],['我們・紅燈不買','x','--s1','5 4'],['大盤','m','--s2'],['股市隱者','o','--s3']];
 const red=r=>r.g!=null&&r.g<0,ln=s=>`<i class="ln" style="background:${s[3]?`repeating-linear-gradient(90deg,var(${s[2]}) 0 5px,transparent 5px 8px)`:`var(${s[2]})`}"></i>`;
 const mv=(r,k)=>k==='x'?(red(r)?0:r.u):r[k],fee=(r,k)=>k==='m'||(k==='x'&&red(r))?0:WIN.rec.fee;
-async function renderBreak(){
-  let B;try{B=await get('breakout.json');}catch(e){$('#w-bk').innerHTML='<p class="note">資料載入失敗，請重新整理。</p>';return;}
-  const g=WIN.rec.light.g,red=g!=null&&g<0;$('#w-bk-s').textContent=B.asof;
-  $('#w-bk').innerHTML=(red?'<p class="note">🔴 大盤低於 120 日平均，<b>這些今天都不買</b>，只列出來觀察。</p>':'')
-    +(B.rows.length?`<div class="scroll"><table class="tbl"><tr><th style="text-align:left">股票</th><th>收盤</th><th>跌破就賣</th><th>量比</th><th>法人買超</th></tr>${B.rows.map(x=>`<tr data-c="${x[0]}"><td data-c="${x[0]}" style="text-align:left">${D.names[x[0]]||x[0]} ${x[0]}</td><td>${x[1]}</td><td>${x[2]}<br><span class="lab">${((x[2].replace(/,/g,'')/x[1].replace(/,/g,'')-1)*100).toFixed(0)}%</span></td><td>${x[3]} 倍</td><td>${x[4]}%</td></tr>`).join('')}</table></div>`:'<p class="note">今天沒有股票符合。</p>')
-    +'<p class="note">收盤首次創 60 天新高、成交量達 20 日均量 1.5 倍、外資加投信近 5 天買超超過成交量 3%。下個交易日開盤買，收盤跌破前 20 天最低價就隔天賣，最多放 60 個交易日。賣出價下面的百分比是跌到那裡會賠多少。這是輔助名單，和贏勢股分開計算。</p>';
-}
 function cumul(rows,k){let v=1,ok=true;return rows.map(r=>{const q=mv(r,k);if(q==null)ok=false;if(!ok)return null;v*=1+(q-fee(r,k))/100;return (v-1)*100;});}
 function renderPerf(){
   const wy=st.wy||'2023-08',rows=WIN.rec.rows.filter(r=>r.b&&r.k>=wy),pct=v=>v==null?'—':(v>0?'+':'')+Math.round(v)+'%',C=WS.map(s=>[0,...cumul(rows,s[1])]);

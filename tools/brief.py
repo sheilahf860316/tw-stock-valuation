@@ -66,15 +66,6 @@ def plan(k, v, spring):
     row = lambda q: [[fp(a), f'{(a/p-1)*100:+.1f}%', '、'.join(w[:3])] for a, w in q]
     return {'act': act, 'T': row(T), 'S': row(S), 'o': [up, dn, no], 'x': ex}, nb, ho
 
-def rule(k, inst):
-    """量價突破（回測 research/sig.py）：收盤首次創 60 天新高、量 ≥ 20 日均量 1.5 倍、外資＋投信近 5 天買超 > 成交量 3%。
-    x：出場價，下一個交易日起收盤低於它就隔天賣（近 20 天最低價）。成交金額太小不列入。"""
-    O, H, L, C, V = zip(*k); h = max(H[-61:-1]); vr = V[-1] / (st.mean(V[-21:-1]) or 1); v5 = sum(V[-5:])
-    chip = sum(r[0] + r[1] for r in inst[-5:]) / v5 if len(inst) >= 5 and v5 else None
-    first = len(k) < 62 or C[-2] <= max(H[-62:-2]); liq = st.mean(a * b for a, b in zip(C[-20:], V[-20:])) * 1000 >= 2e7
-    ok = [C[-1] > h and first, vr >= 1.5, chip is not None and chip > .03]
-    return {'ok': ok, 'all': all(ok) and liq, 'first': first, 'liq': liq, 'h': fp(h), 'vr': round(vr, 1), 'chip': None if chip is None else round(chip * 100, 1), 'x': fp(min(L[-20:]))}
-
 def analyse(k, inst, row, tg, rep, asof):
     O, H, L, C, V = zip(*k); p = C[-1]; ma = lambda n, e=0: st.mean(C[len(C)-n-e:len(C)-e])
     m5, m10, m20 = ma(5), ma(10), ma(20); m60 = ma(60) if len(C) >= 60 else None
@@ -146,13 +137,10 @@ def main():
         for c, x in json.loads(f.read_text(encoding='utf-8')).items():
             k = [r for r in x['k'] if r]; i = [r for r in x['i'] if r]
             if len(k) < 61 or not x['k'][-1]: short.append(c); continue
-            out[c] = analyse(k, i, S[c], T.get(c, []), R.get(c, {}), meta['asof']); out[c]['r'] = rule(k, i)
+            out[c] = analyse(k, i, S[c], T.get(c, []), R.get(c, {}), meta['asof'])
     B = WEB/'b'; B.mkdir(exist_ok=True)      # 依代號末兩碼分檔，手機只下載需要的那一份
     for q in range(100):
         (B/f'{q:02d}.json').write_text(json.dumps({'asof': meta['asof'], 'b': {c: v for c, v in out.items() if c[-2:] == f'{q:02d}'}}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    hit = sorted((c for c, v in out.items() if v['r']['all']), key=lambda c: -out[c]['r']['chip'])
-    (WEB/'breakout.json').write_text(json.dumps({'asof': meta['asof'], 'rows': [[c, fp(S[c][3]), out[c]['r']['x'], out[c]['r']['vr'], out[c]['r']['chip']] for c in hit]}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    print('量價突破', len(hit), hit)
     from collections import Counter
     print('個股總結', meta['asof'], len(out), '檔；資料不足', len(short), Counter(x['t'] for x in out.values()), Counter(t for x in out.values() for t in x['tags']).most_common())
 if __name__ == '__main__': main()
