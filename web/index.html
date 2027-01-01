@@ -96,7 +96,7 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
 .bf{font-size:14.5px;line-height:1.7}.bf .top{display:flex;justify-content:space-between;align-items:center;gap:8px}.bf .top h2{margin:0;font-size:17px}
 .bf .pill{font-size:14px;padding:4px 11px}.v0{background:#2f7d55;color:#fff}.v1{background:#5a6d82;color:#fff}.v2{background:#c23a3c;color:#fff}
 .tg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.tg span{background:var(--chip);border-radius:7px;padding:3px 9px;font-size:13px}
-.so{font-size:17px;font-weight:600;line-height:1.5;margin:8px 0}.bf .sw{list-style:none;padding:0;margin:6px 0 12px}.sw li{padding:8px 0;border-top:1px solid var(--line)}.sw li b{display:block}
+.bf .sw{list-style:none;padding:0;margin:6px 0 12px}.sw li{padding:9px 0;border-top:1px solid var(--line)}.sw li div{display:flex;align-items:center;gap:8px}.sw em{font-style:normal;font-size:12px;font-weight:600;border-radius:5px;padding:0 7px;color:#fff}.sw .ok{background:#c23a3c}.sw .bad{background:#2f7d55}.sw .mid{background:#5a6d82}
 .nx{background:var(--bg);border-radius:10px;padding:10px 12px;margin:8px 0}.nx p{margin:4px 0}.nx b{color:var(--ma5)}
 .bf .lv{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}.bf .lv th{text-align:left;font-size:15px;padding:4px 0}.bf .lv td{padding:7px 8px 7px 0;border-top:1px solid var(--line);vertical-align:top;line-height:1.45}.bf .lv td:first-child{white-space:nowrap;color:var(--ink2)}.bf .lv td:nth-child(2){white-space:nowrap}.bf .lv td span{font-size:12.5px}.bf .od{display:flex;gap:2px;border-radius:7px;overflow:hidden}.bf .od i{font-style:normal;font-size:12.5px;color:#fff;padding:5px 4px;text-align:center;white-space:nowrap;min-width:92px}.bf h3{font-size:15px;margin:12px 0 4px}.bf ul{margin:0 0 12px;padding-left:18px;font-size:14px}.bf li{margin:4px 0}
 .bf dl{margin:0;display:grid;grid-template-columns:68px 1fr;gap:7px 8px;font-size:14px}.bf dt{color:var(--ink2)}.bf dd{margin:0}
@@ -122,12 +122,15 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
       <div class="px"><b id="px"></b><span id="chg"></span></div>
     </div>
     <div class="sub" id="tabs">
+      <button data-t="sum">總結</button>
       <button data-t="pe">本益比位階</button>
       <button data-t="k">K線・法人</button>
     </div>
-    <div class="card bf" id="brief"></div>
   </div>
   <div id="mkt" class="mh hide"><h1 id="mkt-t"></h1><p id="mkt-s"></p></div>
+
+  <!-- SUM -->
+  <section id="v-sum" class="hide"><div class="card bf" id="brief"></div></section>
 
   <!-- PE -->
   <section id="v-pe">
@@ -271,7 +274,7 @@ catch(e){document.querySelector('#asof').textContent='資料載入失敗，請�
 const S=Object.fromEntries(ALL.map(r=>[r[0],r]));
 const D={asof:META.asof,names:Object.fromEntries(ALL.map(r=>[r[0],esc(r[1])])),monthly:{},daily:{},inst:{},est:{}};
 const PI={this:6,next:7,ttm:8},KEY={this:2,next:4,ttm:6},YN={this:'今年',next:'明年',ttm:'近四季'};
-let st={code:'2330',tab:'pe',year:'next',win:60,kr:120,fav:['2330','2454','3661','2383','8046','8299','5388'],mk:'',zone:-1,sort:'z',dir:1};
+let st={code:'2330',tab:'sum',year:'next',win:60,kr:120,fav:['2330','2454','3661','2383','8046','8299','5388'],mk:'',zone:-1,sort:'z',dir:1};
 try{Object.assign(st,JSON.parse(localStorage.getItem('pe-all')||'{}'));}catch(e){}
 if(!S[st.code])st.code='2330';if(st.tab==='inst')st.tab='k';let shown=100;
 const save=()=>{try{localStorage.setItem('pe-all',JSON.stringify(st))}catch(e){}};
@@ -500,16 +503,13 @@ let BF={};
 async function renderBrief(code){
   const bk=code.slice(-2);if(!BF[bk]){try{BF[bk]=await get('b/'+bk+'.json');}catch(e){BF[bk]={b:{}};}}
   if(code!==st.code)return;const b=BF[bk].b[code],q=$('#brief');
-  q.innerHTML=!b?'<h2 style="margin:0">個股總結</h2><p class="lab">日 K 資料不足 61 天，暫時無法整理。</p>'
-    :`<div class="top"><h2>個股總結</h2><span class="pill v${b.so.v}">${esc(b.so.t)}</span></div><p class="so">${esc(b.so.c)}</p>`
-    +`<div class="nx"><p><b>還沒買</b><br>${esc(b.so.n)}</p><p><b>已經持有</b><br>${esc(b.so.h)}</p></div>`
-    +`<h3>看到什麼，代表什麼</h3><ul class="sw">${b.so.i.map(x=>`<li><b>${esc(x[0])}</b>${esc(x[1])}</li>`).join('')}</ul>`
-    +`<h3>價位與細節</h3><div class="lab">${esc(b.w)}</div>`
-    +(b.tags.length?`<div class="tg">${b.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:'')
-    +(b.g?`<table class="lv"><tr><th colspan="3">這一波可能到哪裡</th></tr>${[...b.g.T.map((x,i)=>['up','目標 '+(i+1),x]).reverse(),...b.g.S.map((x,i)=>['down','支撐 '+(i+1),x])].map(r=>`<tr><td>${r[1]}</td><td class="${r[0]}"><b>${r[2][0]}</b><br><span>${r[2][1]}</span></td><td>${esc(r[2][2])}</td></tr>`).join('')}</table>`
-      +`<div class="od"><i style="flex:${b.g.o[0]};background:var(--up)">先到目標1　${b.g.o[0]}%</i><i style="flex:${b.g.o[1]};background:var(--down)">先到支撐1　${b.g.o[1]}%</i></div><p class="lab" style="margin:4px 0 10px">未來 10 個交易日，依歷史上類似位置統計；其餘 ${b.g.o[2]}% 兩邊都沒碰到。</p>`:'')
-    +(b.g?`<h3>其他細節</h3><ul>${b.g.x.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')
-    +`<dl>${b.s.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl><p class="lab" style="margin:8px 0 0">判斷方向用 2022–2026 年資料回測過，但優勢都不大，不保證發生。實際買進仍以每月贏勢股名單和大盤紅綠燈為主。</p>`;
+  const M={'1':['ok','加分'],'0':['mid','普通'],'-1':['bad','扣分']};
+  q.innerHTML=!b?'<p class="lab">日 K 資料不足 61 天，暫時無法整理。</p>'
+    :`<div class="top"><h2>${esc(b.c)}</h2><span class="pill v${b.v}">${esc(b.t)}</span></div>
+      <div class="nx"><p><b>還沒買</b><br>${esc(b.n)}</p><p><b>已經持有</b><br>${esc(b.h)}</p></div>
+      <h3>為什麼</h3><ul class="sw">${b.i.map(x=>`<li><div><b>${esc(x[0])}</b><em class="${M[x[1]][0]}">${M[x[1]][1]}</em></div>${esc(x[2])}</li>`).join('')}</ul>
+      <h3>未來 10 個交易日，先到哪邊</h3><div class="od"><i style="flex:${b.p[1]};background:var(--up)">先漲到 ${b.p[0]}　${b.p[1]}%</i><i style="flex:${b.p[3]};background:var(--down)">先跌到 ${b.p[2]}　${b.p[3]}%</i></div>
+      <p class="lab" style="margin:6px 0 0">依歷史上類似位置統計，用來估風險。實際買進以每月贏勢股名單和大盤紅綠燈為主。</p>`;
 }
 
 /* ---------- WIN view ---------- */
@@ -563,7 +563,7 @@ function renderPerf(){
   $('#w-yr').innerHTML=`<tr><th>買進年份</th><th>照買</th><th>紅燈不買</th><th>大盤</th><th>隱者</th></tr>`+G.map(([g,q])=>{const m0=+q[0].k.slice(5,7),m1=+q[q.length-1].k.slice(5,7);return line(g.slice(0,4)+(m0>1||m1<12?`（${m0}–${m1} 月）`:''),q);}).join('')+line('<b>2023/8 起合計</b>',A.filter(r=>r.k>='2023-08'))+line('<b>2022 起合計</b>',A);
 }
 $('#w-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.wy=b.dataset.v;save();renderPerf();};
-$('#v-win').onclick=e=>{const b=e.target.closest('[data-c]');if(b)pick(b.dataset.c,'pe');};
+$('#v-win').onclick=e=>{const b=e.target.closest('[data-c]');if(b)pick(b.dataset.c,'sum');};
 
 /* ---------- ALL view ---------- */
 const zoneZ=z=>z==null?-1:z<-1.5?0:z<-.5?1:z<.5?2:z<1.5?3:4;
@@ -584,32 +584,31 @@ function renderAll(){
 
 /* ---------- wiring ---------- */
 async function render(){
-  if(st.tab==='pe'||st.tab==='k')st.sub=st.tab;
+  const SUB=['sum','pe','k'];if(SUB.includes(st.tab))st.sub=st.tab;
   const code=st.code;
   try{await need(code);}catch(e){$('#asof').textContent='個股資料載入失敗，請再點一次。';return;}
   if(code!==st.code)return;
   renderHead();$('#asof').textContent=`資料日期 ${D.asof}`;
-  const stock=st.tab==='pe'||st.tab==='k';
+  const stock=SUB.includes(st.tab);
   document.querySelectorAll('#nav .tab').forEach(t=>t.classList.toggle('on',t.dataset.n===(stock?'stock':st.tab)));
   document.querySelectorAll('#tabs button').forEach(t=>t.classList.toggle('on',t.dataset.t===st.tab));
-  $('#stk').classList.toggle('hide',!stock);$('#mkt').classList.toggle('hide',stock);$('#notes').classList.toggle('hide',st.tab==='win');
+  $('#stk').classList.toggle('hide',!stock);$('#mkt').classList.toggle('hide',stock);$('#notes').classList.toggle('hide',st.tab==='win'||st.tab==='sum');
   if(!stock){$('#mkt-t').textContent=st.tab==='win'?'贏勢股':'全市場';
     $('#mkt-s').textContent=st.tab==='win'?'每天收盤後從全市場選出 Top 5；實際買進只看每月 16 日的名單。這是固定規則的自家選股，不是股市隱者的官方名單。':`全部上市櫃股票，依本益比位階由便宜到昂貴篩選。資料日期 ${D.asof}`;}
-  ['pe','k','win','all'].forEach(t=>$('#v-'+t).classList.toggle('hide',t!==st.tab));
+  ['sum','pe','k','win','all'].forEach(t=>$('#v-'+t).classList.toggle('hide',t!==st.tab));
   document.querySelectorAll('#s-year button,#s-ay button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.year));
   document.querySelectorAll('#s-win button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.win));
   document.querySelectorAll('#s-krange button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.kr));
-  if(st.tab==='pe')renderPE();else if(st.tab==='k')renderK();else if(st.tab==='win')await renderWin();else renderAll();
-  if(stock)renderBrief(code);
+  if(st.tab==='sum')renderBrief(code);else if(st.tab==='pe')renderPE();else if(st.tab==='k')renderK();else if(st.tab==='win')await renderWin();else renderAll();
 }
 $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.code=b.dataset.c;save();render();};
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.tab=b.dataset.t;save();render();};
-$('#nav').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;st.tab=b.dataset.n==='stock'?(st.sub||'pe'):b.dataset.n;save();render();window.scrollTo(0,0);};
+$('#nav').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;st.tab=b.dataset.n==='stock'?(st.sub||'sum'):b.dataset.n;save();render();window.scrollTo(0,0);};
 $('#s-year').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.year=b.dataset.v;save();render();};
 $('#s-ay').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.year=b.dataset.v;save();render();};
 $('#s-win').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.win=+b.dataset.v;save();render();};
 $('#s-krange').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.kr=+b.dataset.v;save();render();};
-const pick=(c,tab)=>{st.code=c;if(tab)st.tab=tab;save();$('#hits').classList.add('hide');$('#q').value='';render();window.scrollTo(0,0);};
+const pick=(c,tab)=>{st.code=c;if(tab)st.tab=tab;else if(!['sum','pe','k'].includes(st.tab))st.tab=st.sub||'sum';save();$('#hits').classList.add('hide');$('#q').value='';render();window.scrollTo(0,0);};
 $('#s-mk').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.mk=b.dataset.v;shown=100;save();render();};
 $('#zf').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.zone=+b.dataset.v;shown=100;save();render();};
 $('#more').onclick=()=>{shown+=100;renderAll();};

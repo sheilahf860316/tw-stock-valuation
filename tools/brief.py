@@ -126,7 +126,7 @@ def analyse(k, inst, row, tg, rep, asof):
     why = f"技術面{word(s_t, '偏強', '還沒表態', '偏弱')}、法人近5日{word(s_c, '偏買', '沒有明顯方向', '偏賣')}" + ('' if zz is None else f"、估值{zn(zz)}")
     g, nb, ho = plan(k, v, spring)
     if v20 * p * 1000 < 2e7: nb += '成交量很小，買賣價差會吃掉獲利，部位要更小。'
-    return {'z': (OL.levels(k)['S'][0][0], rev, zz is not None and zz < -.5), 't': head, 'v': v, 'w': why, 'tags': tags, 's': [['技術面', tech], ['KD', kd], ['成交量', vol], ['法人買賣', chips], ['法人預估', '；'.join(est) + '。']], 'n': nb, 'h': ho, 'g': g}
+    return {'z': ((lambda x: (x['T'][0][0], OL.odds(x)[0], x['S'][0][0], OL.odds(x)[1]))(OL.levels(k)), rev, zz is not None and zz < -.5), 't': head, 'v': v, 'w': why, 'tags': tags, 's': [['技術面', tech], ['KD', kd], ['成交量', vol], ['法人買賣', chips], ['法人預估', '；'.join(est) + '。']], 'n': nb, 'h': ho, 'g': g}
 
 def main():
     meta = json.loads((WEB/'meta.json').read_text(encoding='utf-8')); S = {r[0]: r for r in json.loads((WEB/'stocks.json').read_text(encoding='utf-8'))}
@@ -140,15 +140,16 @@ def main():
             if len(k) < 61 or not x['k'][-1]: short.append(c); continue
             out[c] = analyse(k, i, S[c], T.get(c, []), R.get(c, {}), meta['asof'])
             FA[c] = SW.facts(k, i); X[c] = [r[3] if r else None for r in x['k']]
-    G = SW.groups(X, FA); mkt = st.mean(f['r5'] for f in FA.values() if f['liq']); light = None
-    try: light = json.loads((ROOT/'winner_record.json').read_text(encoding='utf-8'))['light']['g']
+    G = SW.groups(X, FA); mkt = st.mean(f['r5'] for f in FA.values() if f['liq']); light = None; top = {}
+    try:
+        J = json.loads((ROOT/'winner_record.json').read_text(encoding='utf-8')); light = J['light']['g']; r = J['rows'][-1]
+        top = {x[0]: '?' if r.get('g') is None else 'g' if r['g'] >= 0 else 'r' for x in r['p']}
     except (OSError, KeyError, ValueError): pass
-    for c, v in out.items():
-        s1, rev, cheap = v.pop('z'); v['so'] = SW.say(c, FA[c], FA, G, lambda d: S[d][1], mkt, light, s1, rev, cheap, fp)
-        if not FA[c]['liq']: v['so']['n'] += '成交量很小，買賣價差會吃掉獲利。'
+    # 網頁只需要結論；其餘欄位（型態標籤、逐項文字）只留給研究用，不輸出
+    full, out = out, {c: SW.say(c, FA[c], FA, G, lambda d: S[d][1], mkt, light, top.get(c), *v['z'], fp) for c, v in out.items()}
     B = WEB/'b'; B.mkdir(exist_ok=True)      # 依代號末兩碼分檔，手機只下載需要的那一份
     for q in range(100):
         (B/f'{q:02d}.json').write_text(json.dumps({'asof': meta['asof'], 'b': {c: v for c, v in out.items() if c[-2:] == f'{q:02d}'}}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     from collections import Counter
-    print('個股總結', meta['asof'], len(out), '檔；資料不足', len(short), Counter(x['so']['t'] for x in out.values()), '族群', len(G), Counter(y[0] for x in out.values() for y in x['so']['i']), Counter(t for x in out.values() for t in x['tags']).most_common())
+    print('個股總結', meta['asof'], len(out), '檔；資料不足', len(short), Counter(x['t'] for x in out.values()), '有同業', len(G), Counter((y[0], y[1]) for x in out.values() for y in x['i']))
 if __name__ == '__main__': main()
