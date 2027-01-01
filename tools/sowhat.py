@@ -77,7 +77,7 @@ def say(c, f, F, G, name, mkt, light, top5, lv, rev, cheap, fp, v, k):
     def add(item, sc, see, so, short=None):
         I.append([item, sc, see, so])
         if short and sc: (good if sc > 0 else bad).append(short)
-    if top5: add('贏勢股名單', 1 if top5 == 'g' else -1 if top5 == 'r' else 0, '這個月選出的 5 檔之一，選股日是' + {'g': '綠燈。', 'r': '紅燈。', '?': '（燈號尚未算出）。'}[top5], {'g': '照規則抱到下個月換股日。', 'r': '照規則這個月不買。', '?': '等燈號出來再決定。'}[top5])
+    if top5: add('贏勢股名單', 1 if top5 == 'g' else -1 if top5 == 'r' else 0, '這個月選出的 5 檔之一，選股日是' + {'g': '綠燈。', 'r': '紅燈。', '?': '（燈號尚未算出）。'}[top5], {'g': '照規則抱到下個月換股日早上 10 點賣出。', 'r': '照規則這個月不買。', '?': '等燈號出來再決定。'}[top5])
     # 型態
     for nm, sc, so, short in TAGS:
         if nm in tags: add(nm, sc, '', so.format(**val), short); short and not sc and good.append(short) if nm in ('破底翻', '底部墊高') else None
@@ -137,6 +137,6 @@ def say(c, f, F, G, name, mkt, light, top5, lv, rev, cheap, fp, v, k):
         ho = f'續抱，{out}，下一個支撐在 {S2[0]}。' + ('先不要加碼。' if red else '')
     elif s == 0: t, col, nb, ho = '先不要買', 0, f'不買。先看能不能站回月線 {fp(f["m20"])}，' + (f'再站上季線 {fp(f["m60"])} 才算轉強。' if f['m60'] > f['m20'] else '站穩才算轉強。'), f'不要攤平。反彈到 {fp(t1)}（{pc(t1/p-1)}）附近漲不上去就先減碼；{out}，下一個支撐在 {S2[0]}。'
     else: t, col, nb, ho = '等方向', 1, (f'等收盤站上{gate} {fp(back)}（{pc(back/p-1)}）再買' if p < back else f'等突破前 60 天高點 {fp(max(H[-61:-1]))} 再買') + ('，大盤也要先站回半年線。' if red else '。'), f'可以續抱，先不加碼。{out}，下一個支撐在 {S2[0]}。'
-    if top5 == 'g': t, col, ho = '贏勢股持有中', 2, '照規則抱到下個月換股日，再看新名單。'
+    if top5 == 'g': t, col, ho = '贏勢股持有中', 2, '照規則抱到下個月換股日早上 10 點賣出，再看新名單。'
     if not f['liq']: nb += '成交量很小，買賣價差會吃掉獲利。'
     return {'t': t, 'v': col, 'good': good[:4], 'bad': bad[:4], 'n': nb, 'h': ho, 'i': I, 'T': g['T'], 'S': g['S'], 'o': g['o'], 'm': m, 'mk': round(mkt * 100, 1)}

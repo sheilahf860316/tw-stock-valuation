@@ -223,7 +223,7 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
       <div class="seg" id="w-seg" role="group" aria-label="期間"><button data-v="2022">2022 起</button><button data-v="2023-08">2023/8 起</button><button data-v="2024">2024 起</button><button data-v="2025">2025 起</button><button data-v="2026">2026 起</button></div>
       <div class="kv" id="w-tot" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"></div>
       <div class="chart" id="w-ch" style="margin-top:10px"></div>
-      <p class="note">每月 16 日選股，下一個交易日收盤買進，持有到下次換股，逐月連乘。我們與股市隱者已扣手續費和稅（每月約 0.585%），大盤含股息、未扣費。淡紅底是紅燈月。點圖可看每個月的數字。</p>
+      <p class="note">每月 16 日選股，下一個交易日收盤買進，持有到下個月換股日早上 10 點賣出，逐月連乘。我們、股市隱者、大盤都用同樣的買賣時間。我們與股市隱者已扣手續費和稅（每月約 0.585%），大盤含股息、未扣費。淡紅底是紅燈月。點圖可看每個月的數字。</p>
       <div class="scroll"><table class="tbl" id="w-yr"></table></div>
       <p class="note">年份依買進月份計算。股市隱者 2023 年 8 月以前沒有名單，所以選「2022 起」只比較我們和大盤；2025 年 5 月只查到 3 檔，用 3 檔平均。</p></div>
     <div class="card"><h2>這個月選出的 5 檔<small id="w-cur-s"></small></h2><div class="scroll"><table class="tbl" id="w-cur"></table></div></div>
@@ -231,11 +231,12 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
     <div class="card"><details><summary>每個月我們選的 5 檔與報酬</summary><p class="note">單月報酬，未扣費用。🔴 是紅燈月，這裡仍列出照買的結果。</p><div id="w-hist"></div></details></div>
     <div class="card"><details><summary>跟股市隱者公開名單的差異</summary><p class="note">官方每月 16 日的 5 檔，在我們的排名是第幾名。只用來對照，沒有用來選股。</p><div id="w-chk"></div></details></div>
     <div class="card note"><h2>選股規則</h2>
-      <p><b>這是自家選股，不是股市隱者的名單。</b>規則在 2026 年 12 月 30 日鎖定，不看官方名單，也不因為績效好壞更改。2022 年 1 月到 2023 年 7 月是鎖定後才測的，這段輸給大盤。當時找不到法人預估，兩項預估指標多半沒有作用。</p>
+      <p><b>這是自家選股，不是股市隱者的名單。</b>選股公式在 2026 年 12 月 30 日鎖定，不看官方名單，也不因為績效好壞更改。2022 年 1 月到 2023 年 7 月是鎖定後才測的，這段輸給大盤。當時找不到法人預估，兩項預估指標多半沒有作用。</p>
       <p><b>候選股</b>：上市櫃股票，20 日平均成交金額 1 億元以上。每個指標換成當天候選股中的百分位（0–100 分），資料不足給 40 分。</p>
       <p><b>基本面 60%</b>（8 項均分）：單月、近 3 月、近 12 月營收年增，營收月增，營收加速，EPS 半年變化，預估明年 EPS 成長，預估 EPS 上修。</p>
       <p><b>技術面 25%</b>（9 項均分）：1、5、20、60 日漲幅，距月線、季線、120 日高點，量比，成交金額。</p>
       <p><b>籌碼面 15%</b>（6 項均分）：外資、投信各 1、5、20 日買賣超。</p>
+      <p><b>買賣時間</b>：選股後的下一個交易日，早上 10 點左右賣舊的，下午 1:00–1:30 買新的。計算報酬時，賣出用 10 點的價格，買進用收盤價，實際成交價會有一點差。2022、2023 年換股日查不到個股 10 點的價格，改用開盤價。原本是收盤賣出，2027 年 1 月 1 日看過歷史結果後才改成早上賣，所以以後不一定還有同樣的好處。算到 2026 年 12 月 31 日，紅燈不買從 2022 年起的累積報酬，收盤賣是 +674%，改早上賣是 +903%。</p>
       <p><b>看過去報酬要打折</b>：2026 年 12 月以前是用歷史資料回推，不是真的買過，而且規則是看過幾種做法的歷史成績後才選定的。獲利集中在少數大漲股，也假設漲停時買得到。2027 年 1 月起，名單會在換股日先記錄再看結果。這不是投資建議。</p></div>
   </section>
 
@@ -567,13 +568,13 @@ async function renderWin(){
   const R=WIN.rec.rows,cur=R[R.length-1],md=d=>d.slice(5).replace('-','/');
   const nx=new Date(cur.k+'T00:00');nx.setMonth(nx.getMonth()+1,16);
   $('#w-cur-s').textContent=`${cur.k} 選出，下次換股 ${nx.getFullYear()}-${String(nx.getMonth()+1).padStart(2,'0')}-16（休市順延）`;
-  $('#w-cur').innerHTML=cur.b?`<tr><th>股票</th><th>${md(cur.b)} 買進價</th><th>${md(cur.e)} 收盤</th><th>報酬</th></tr>`+cur.p.map(x=>`<tr data-c="${x[0]}"><td>${nm(x[0])}</td><td>${fp(x[3])}</td><td>${fp(x[4])}</td><td>${pc(x[2])}</td></tr>`).join('')
+  $('#w-cur').innerHTML=cur.b?`<tr><th>股票</th><th>${md(cur.b)} 買進價</th><th>${md(cur.e)} ${cur.open?'收盤':'10 點賣出價'}</th><th>報酬</th></tr>`+cur.p.map(x=>`<tr data-c="${x[0]}"><td>${nm(x[0])}</td><td>${fp(x[3])}</td><td>${fp(x[4])}</td><td>${pc(x[2])}</td></tr>`).join('')
       +`<tr><td><b>五檔平均</b></td><td></td><td></td><td><b>${pc(cur.u)}</b></td></tr><tr><td>同期大盤</td><td></td><td></td><td>${pc(cur.m)}</td></tr>`
-    :'<tr><th>股票</th><th>狀態</th></tr>'+cur.p.map(x=>`<tr data-c="${x[0]}"><td>${nm(x[0])}</td><td>下一個交易日收盤買進</td></tr>`).join('');
+    :'<tr><th>股票</th><th>狀態</th></tr>'+cur.p.map(x=>`<tr data-c="${x[0]}"><td>${nm(x[0])}</td><td>${cur.g==null?'等紅綠燈結果':red(cur)?'紅燈，不買':'下一個交易日下午 1:00–1:30 買進'}</td></tr>`).join('');
   const lt=WIN.rec.light,sg=v=>(v>0?'+':'')+v.toFixed(1)+'%';$('#w-lt-s').textContent=lt.d;
   $('#w-lt').innerHTML=`<p style="margin:4px 0"><b>這個月：${cur.g==null?'等大盤指數公布':red(cur)?'🔴 紅燈，不買':'🟢 綠燈，照買 5 檔'}</b>${cur.g==null?'':`<span class="lab">　${cur.k} 選股日，距半年線 ${sg(cur.g)}</span>`}</p>`
     +`<p class="lab" style="margin:4px 0">目前大盤距半年線 ${sg(lt.g)}（${lt.g<0?'低於，紅燈區':'高於，綠燈區'}）。只在每月 16 日選股時決定，月中不變。</p>`
-    +`<details><summary>規則與限制</summary><p class="note">選股日收盤，大盤報酬指數（含股息）低於最近 120 個交易日平均就是紅燈，紅燈月賣出並抱現金，其他月份照買。這個規則是看過 2022 到 2026 年的結果後才加的，多出來的報酬大多來自 2022 年；它反應較慢，2026 年 10 月的急跌就沒有擋到。60 個月中大盤單月跌超過 5% 有 8 次，紅燈標到 4 次。</p></details>`;
+    +`<details><summary>規則與限制</summary><p class="note">選股日收盤，大盤報酬指數（含股息）低於最近 120 個交易日平均就是紅燈。紅燈月在換股日早上 10 點賣出，之後抱現金；其他月份照買。這個規則是看過 2022 到 2026 年的結果後才加的，多出來的報酬大多來自 2022 年；它反應較慢，2026 年 10 月的急跌就沒有擋到。60 個月中大盤單月跌超過 5% 有 7 次，紅燈標到 4 次。</p></details>`;
   renderPerf();
   $('#w-hist').innerHTML=R.filter(r=>r.b).slice().reverse().map(r=>`<div class="hr"><div><b>${r.k.slice(0,7).replace('-','/')}${r.g==null?'':red(r)?' 🔴':' 🟢'}${r.open?'（持有中）':''}</b><span>我們 ${pc(r.u)}　大盤 ${pc(r.m)}　隱者 ${r.o==null?'—':pc(r.o)}</span></div><div class="lab">${r.p.map(x=>`${x[1]} ${pc(x[2],0)}`).join('、')}${r.q?`<br>${r.q.join('、')} 有減資或分割跡象，報酬待核對`:''}</div></div>`).join('');
   $('#w-chk').innerHTML=WIN.rec.chk.slice().reverse().map(c=>`<div class="hr"><div><b>${c.d} 官方 Top 5</b><span>共 ${c.n} 檔候選</span></div><div class="lab">${c.pos.map(x=>`${D.names[x[0]]||x[0]}：${x[1]?'我們排第 '+x[1]:'未列入候選'}`).join('、')}</div></div>`).join('')||'<p class="note">尚無可比對月份。</p>';
