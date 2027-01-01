@@ -8,7 +8,7 @@ import csv, json, statistics as st
 from datetime import date
 from pathlib import Path
 from rebuild_monthly import load_reports
-import outlook as OL
+import outlook as OL, sowhat as SW
 WEB = Path(__file__).resolve().parent.parent / 'web'; ROOT = WEB.parent
 
 def fp(x): return f'{x:,.0f}' if x >= 1000 else f'{x:.1f}' if x >= 100 else f'{x:.2f}'
@@ -110,6 +110,7 @@ def analyse(k, inst, row, tg, rep, asof):
     if r and r[-1][0] >= shift(asof, 6):
         old = [x for x in r if x[0] <= shift(asof, 3)]; e = r[-1][1]; g = e/old[-1][1]-1 if old and old[-1][1] > 0 else None
         est.append(f'{y} 年預估 EPS {e:g}' + (f"，近3個月{'上修' if g > 0 else '下修'} {abs(g)*100:.0f}%" if g is not None and abs(g) >= .01 else '，近3個月沒什麼變' if g is not None else ''))
+    rev = g if r and r[-1][0] >= shift(asof, 6) else None
     zn = lambda z: '便宜' if z < -1.5 else '偏低' if z < -.5 else '合理' if z < .5 else '偏高' if z < 1.5 else '昂貴'
     lab, zz = next(((l, row[j][3]) for l, j in (('明年EPS', 7), ('近四季EPS', 8)) if row[j]), (None, None))
     if lab: est.append(f'本益比位階 {zz:+.2f}（{zn(zz)}，用{lab}）')
@@ -125,22 +126,29 @@ def analyse(k, inst, row, tg, rep, asof):
     why = f"技術面{word(s_t, '偏強', '還沒表態', '偏弱')}、法人近5日{word(s_c, '偏買', '沒有明顯方向', '偏賣')}" + ('' if zz is None else f"、估值{zn(zz)}")
     g, nb, ho = plan(k, v, spring)
     if v20 * p * 1000 < 2e7: nb += '成交量很小，買賣價差會吃掉獲利，部位要更小。'
-    return {'t': head, 'v': v, 'w': why, 'tags': tags, 's': [['技術面', tech], ['KD', kd], ['成交量', vol], ['法人買賣', chips], ['法人預估', '；'.join(est) + '。']], 'n': nb, 'h': ho, 'g': g}
+    return {'z': (OL.levels(k)['S'][0][0], rev, zz is not None and zz < -.5), 't': head, 'v': v, 'w': why, 'tags': tags, 's': [['技術面', tech], ['KD', kd], ['成交量', vol], ['法人買賣', chips], ['法人預估', '；'.join(est) + '。']], 'n': nb, 'h': ho, 'g': g}
 
 def main():
     meta = json.loads((WEB/'meta.json').read_text(encoding='utf-8')); S = {r[0]: r for r in json.loads((WEB/'stocks.json').read_text(encoding='utf-8'))}
     T = {}
     for r in list(csv.reader((ROOT/'factset_target.csv').open(encoding='utf-8')))[1:]: T.setdefault(r[2], []).append((r[0], r[1], float(r[3])))
     for x in T.values(): x.sort()
-    R = load_reports(); out = {}; short = []
+    R = load_reports(); out = {}; short = []; FA, X = {}, {}
     for f in sorted((WEB/'d').glob('*.json')):
         for c, x in json.loads(f.read_text(encoding='utf-8')).items():
             k = [r for r in x['k'] if r]; i = [r for r in x['i'] if r]
             if len(k) < 61 or not x['k'][-1]: short.append(c); continue
             out[c] = analyse(k, i, S[c], T.get(c, []), R.get(c, {}), meta['asof'])
+            FA[c] = SW.facts(k, i); X[c] = [r[3] if r else None for r in x['k']]
+    G = SW.groups(X, FA); mkt = st.mean(f['r5'] for f in FA.values() if f['liq']); light = None
+    try: light = json.loads((ROOT/'winner_record.json').read_text(encoding='utf-8'))['light']['g']
+    except (OSError, KeyError, ValueError): pass
+    for c, v in out.items():
+        s1, rev, cheap = v.pop('z'); v['so'] = SW.say(c, FA[c], FA, G, lambda d: S[d][1], mkt, light, s1, rev, cheap, fp)
+        if not FA[c]['liq']: v['so']['n'] += '成交量很小，買賣價差會吃掉獲利。'
     B = WEB/'b'; B.mkdir(exist_ok=True)      # 依代號末兩碼分檔，手機只下載需要的那一份
     for q in range(100):
         (B/f'{q:02d}.json').write_text(json.dumps({'asof': meta['asof'], 'b': {c: v for c, v in out.items() if c[-2:] == f'{q:02d}'}}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     from collections import Counter
-    print('個股總結', meta['asof'], len(out), '檔；資料不足', len(short), Counter(x['t'] for x in out.values()), Counter(t for x in out.values() for t in x['tags']).most_common())
+    print('個股總結', meta['asof'], len(out), '檔；資料不足', len(short), Counter(x['so']['t'] for x in out.values()), '族群', len(G), Counter(y[0] for x in out.values() for y in x['so']['i']), Counter(t for x in out.values() for t in x['tags']).most_common())
 if __name__ == '__main__': main()
