@@ -193,7 +193,7 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
       <h2 style="margin-top:10px">成交量<small>張</small></h2>
       <div class="chart" id="c-vol"></div>
       <h2 style="margin-top:10px">隨機指標 KD<small>(9,3,3)</small></h2>
-      <div class="legend"><span><i style="background:var(--k)"></i>K</span><span><i style="background:var(--d)"></i>D</span></div>
+      <div class="legend"><span><i style="background:var(--k)"></i>K</span><span><i style="background:var(--d)"></i>D</span><span><i class="box" style="background:var(--up)"></i>K 高於 80（超買）</span><span><i class="box" style="background:var(--down)"></i>K 低於 20（超賣）</span></div>
       <div class="chart" id="c-kd"></div>
       <h2 style="margin-top:14px">外資買賣超<small>張，含外資自營商</small></h2>
       <div class="chart" id="c-f"></div>
@@ -480,7 +480,12 @@ function renderK(){
     el('rect',{x:x(j)-bw/2,width:bw,y:yv(v),height:Math.max(1,g.y1-yv(v)),fill:col,rx:1,opacity:.85},g.svg);});
   xLabels(g,idx.map(i=>I.d[i][0].slice(5).replace('-','/')),x,ev);hover(g,m,x,tipK);
   // KD
-  const h2=frame($('#c-kd'),130);const yk=yAxis(h2,0,100,4,v=>v);
+  const h2=frame($('#c-kd'),130);const yk=v=>h2.y1-v/100*(h2.y1-h2.y0);
+  [20,50,80].forEach(t=>{el('line',{x1:h2.x0,x2:h2.x1,y1:yk(t),y2:yk(t),stroke:cssv('--grid'),'stroke-width':1},h2.svg);el('text',{x:h2.x1+5,y:yk(t)+4,'font-size':11,fill:cssv('--ink3')},h2.svg).textContent=t;});
+  /* K 高於 80 塗紅（超買）、低於 20 塗綠（超賣）：K 線到門檻之間的面積，用裁切取得準確交點 */
+  [[80,'--up',h2.y0,yk(80)],[20,'--down',yk(20),h2.y1]].forEach(([t,c,a,b])=>{const cp=el('clipPath',{id:'kd'+t},h2.svg);el('rect',{x:h2.x0,y:a,width:h2.x1-h2.x0,height:b-a},cp);
+    const q=idx.map((i,j)=>[x(j),I.K[i]]).filter(z=>z[1]!=null&&!isNaN(z[1]));if(q.length>1)el('path',{d:`M${q[0][0].toFixed(1)} ${yk(t)}`+q.map(z=>`L${z[0].toFixed(1)} ${yk(z[1]).toFixed(1)}`).join('')+`L${q[q.length-1][0].toFixed(1)} ${yk(t)}Z`,fill:cssv(c),opacity:.85,'clip-path':`url(#kd${t})`},h2.svg);});
+  
   [20,80].forEach(t=>el('line',{x1:h2.x0,x2:h2.x1,y1:yk(t),y2:yk(t),stroke:cssv('--ink3'),'stroke-width':1,'stroke-dasharray':'4 4'},h2.svg));
   path(idx.map((i,j)=>[x(j),yk(I.K[i])]),cssv('--k'),2,null,h2.svg);path(idx.map((i,j)=>[x(j),yk(I.D[i])]),cssv('--d'),2,null,h2.svg);
   xLabels(h2,idx.map(i=>I.d[i][0].slice(5).replace('-','/')),x,ev);hover(h2,m,x,tipK);
