@@ -267,7 +267,7 @@ const NS='http://www.w3.org/2000/svg';
 const ZN=['便宜','偏低','合理','偏高','昂貴'];
 const ZC=['--z0','--z1','--z2','--z3','--z4'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const get=async u=>{const r=await fetch(u);if(!r.ok)throw Error(u+' '+r.status);return r.json();};
+const get=async u=>{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw Error(u+' '+r.status);return r.json();};
 let META,ALL;
 try{[META,ALL]=await Promise.all([get('meta.json'),get('stocks.json')]);}
 catch(e){document.querySelector('#asof').textContent='資料載入失敗，請重新整理。';return;}
@@ -501,8 +501,9 @@ function renderK(){
 /* ---------- 個股總結 ---------- */
 let BF={};
 async function renderBrief(code){
-  const bk=code.slice(-2);if(!BF[bk]){try{BF[bk]=await get('b/'+bk+'.json');}catch(e){BF[bk]={b:{}};}}
+  const bk=code.slice(-2);if(!BF[bk]){try{BF[bk]=await get('b/'+bk+'.json');}catch(e){if(code===st.code)$('#brief').innerHTML='<p class="lab">總結載入失敗，請重新整理。</p>';return;}}
   if(code!==st.code)return;const b=BF[bk].b[code],q=$('#brief');
+  if(b&&!b.i){delete BF[bk];q.innerHTML='<p class="lab">網頁剛更新，請重新整理一次。</p>';return;}
   const M={'1':['ok','加分'],'0':['mid','普通'],'-1':['bad','扣分']};
   q.innerHTML=!b?'<p class="lab">日 K 資料不足 61 天，暫時無法整理。</p>'
     :`<div class="top"><h2>${esc(b.c)}</h2><span class="pill v${b.v}">${esc(b.t)}</span></div>
